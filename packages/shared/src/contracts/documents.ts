@@ -677,6 +677,8 @@ export const documentRow = z.object({
   kind: docKind,
   company_id: objectId,
   company_name: z.string(),
+  /** Mã công ty (vd "CTA") — cột "Công ty" trên danh sách phiếu. */
+  company_code: z.string().optional(),
   department_name: z.string().nullable().optional(),
   created_by_name: z.string(),
   title: z.string(),

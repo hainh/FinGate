@@ -147,6 +147,12 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
           },
         },
         {
+          title: 'Công ty',
+          key: 'company',
+          // hiển thị theo MÃ công ty (CTA, …) — gọn, phân biệt được giữa các công ty
+          render: (_v: unknown, r: QueueRow) => <FgText style="bodyS">{r.company_code || r.company_name || '—'}</FgText>,
+        },
+        {
           title: 'Nội dung',
           dataIndex: 'title',
           key: 'title',
@@ -154,13 +160,15 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
           render: (_v: unknown, r: QueueRow) => (
             <div>
               <FgText style="bodyS">{r.title}</FgText>
-              <br />
-              <FgText style="caption" color="muted">
-                {r.company_name}
-                {r.missing_evidence_count ? (
-                  <span style={{ color: 'var(--fg-status-attention-text)' }}> · ⚠ thiếu {r.missing_evidence_count} chứng từ</span>
-                ) : null}
-              </FgText>
+              {/* công ty đã chuyển sang cột "Công ty" — dòng caption chỉ còn cảnh báo chứng từ */}
+              {r.missing_evidence_count ? (
+                <>
+                  <br />
+                  <FgText style="caption" color="muted">
+                    <span style={{ color: 'var(--fg-status-attention-text)' }}>⚠ thiếu {r.missing_evidence_count} chứng từ</span>
+                  </FgText>
+                </>
+              ) : null}
             </div>
           ),
         },

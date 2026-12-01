@@ -206,6 +206,8 @@ export interface QueueRow {
   kind_label: string;
   company_id: string;
   company_name: string;
+  /** Mã công ty (vd "CTA") — cột "Công ty" trên danh sách phiếu. */
+  company_code?: string | null;
   department_name: string | null;
   created_by_name: string;
   title: string;

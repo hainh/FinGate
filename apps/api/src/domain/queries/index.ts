@@ -119,6 +119,8 @@ export interface QueueRow {
   kind_label: string;
   company_id: string;
   company_name: string;
+  /** Mã công ty (vd "CTA") — cột "Công ty" trên danh sách phiếu. */
+  company_code: string;
   department_name: string | null;
   created_by_name: string;
   title: string;
@@ -503,7 +505,7 @@ interface StepLite {
 }
 
 async function decorateRows(rows: Record<string, unknown>[]): Promise<QueueRow[]> {
-  const companies = await Models.Company.find({}).select({ name: 1 }).lean();
+  const companies = await Models.Company.find({}).select({ name: 1, code: 1 }).lean();
   const userIds = [
     ...new Set(rows.map((r) => String(r.created_by ?? '')).concat(rows.map((r) => currentStepOf(r)?.user_id ?? ''))),
   ].filter(Boolean);
@@ -530,6 +532,7 @@ async function decorateRows(rows: Record<string, unknown>[]): Promise<QueueRow[]
   const tagById = new Map(tagRows.map((t) => [String(t._id), { _id: String(t._id), name: String(t.name ?? ''), color: String(t.color ?? '#64748b') }]));
 
   const cname = new Map(companies.map((c) => [String(c._id), String(c.name)]));
+  const ccode = new Map(companies.map((c) => [String(c._id), String(c.code ?? '')]));
   const uname = new Map(
     (users as { _id: unknown; display_name?: string; email?: string; status?: string }[]).map((u) => [
       String(u._id),
@@ -557,6 +560,7 @@ async function decorateRows(rows: Record<string, unknown>[]): Promise<QueueRow[]
       kind_label: DOC_KIND_LABEL[String(r.kind ?? 'spend') as DocKind] ?? '',
       company_id: String(r.company_id ?? ''),
       company_name: cname.get(String(r.company_id ?? '')) ?? '—',
+      company_code: ccode.get(String(r.company_id ?? '')) ?? '',
       department_name: r.department_id ? (depname.get(String(r.department_id)) ?? null) : null,
       created_by_name: uname.get(String(r.created_by ?? '')) ?? '—',
       title: String(r.title ?? ''),
