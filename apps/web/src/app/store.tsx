@@ -30,6 +30,8 @@ interface UiState {
   density: Density;
   /** luôn hiển thị FgTable dạng card list, kể cả trên desktop. */
   alwaysCards: boolean;
+  /** "Gọn gàng": bảng hiển thị cô đọng — font 11px, padding ô 2px, ẩn một số phần thừa. */
+  neat: boolean;
 }
 
 const LS_KEY = 'fg.ui';
@@ -37,9 +39,9 @@ const LS_KEY = 'fg.ui';
 function readUi(): UiState {
   try {
     const s = JSON.parse(localStorage.getItem(LS_KEY) || '{}') as Partial<UiState>;
-    return { theme: s.theme ?? 'light', density: s.density ?? 'comfortable', alwaysCards: s.alwaysCards ?? false };
+    return { theme: s.theme ?? 'light', density: s.density ?? 'comfortable', alwaysCards: s.alwaysCards ?? false, neat: s.neat ?? false };
   } catch {
-    return { theme: 'light', density: 'comfortable', alwaysCards: false };
+    return { theme: 'light', density: 'comfortable', alwaysCards: false, neat: false };
   }
 }
 
@@ -52,6 +54,7 @@ interface UiContextValue extends UiState {
   setTheme: (t: ThemeMode) => void;
   setDensity: (d: Density) => void;
   setAlwaysCards: (v: boolean) => void;
+  setNeat: (v: boolean) => void;
   resolved: 'light' | 'dark';
 }
 
@@ -340,6 +343,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       setTheme: (theme) => setUi((s) => ({ ...s, theme })),
       setDensity: (density) => setUi((s) => ({ ...s, density })),
       setAlwaysCards: (alwaysCards) => setUi((s) => ({ ...s, alwaysCards })),
+      setNeat: (neat) => setUi((s) => ({ ...s, neat })),
     }),
     [ui, resolved],
   );

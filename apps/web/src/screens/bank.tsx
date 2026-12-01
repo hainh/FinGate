@@ -16,10 +16,10 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { moneyFromWire } from '@fingate/shared';
 import { useBankAccountsPage, useCompanies } from '../app/queries.ts';
-import { SCOPE_ALL, useAuth } from '../app/store.tsx';
+import { SCOPE_ALL, useAuth, useUi } from '../app/store.tsx';
 import { FgButton, FgMoney, FgMoneyStack, FgText } from '../components/primitives.tsx';
 import { FgCard } from '../components/cards.tsx';
-import { FgEmptyState, FgPagination, FgSegmented, FgSkeletonTable, FgTable } from '../components/uitk.tsx';
+import { FgEmptyState, FgPagination, FgSegmented, FgSkeletonTable, FgTable, type TableColumnsType } from '../components/uitk.tsx';
 import { FgPageHeader } from '../components/shell.tsx';
 import { FgQuery } from '../components/pagekit.tsx';
 import type { BankAccountRow } from '../app/types.ts';
@@ -44,8 +44,20 @@ const KIND_CHIP: Record<string, { label: string; style: CSSProperties }> = {
   bank: { label: 'Ngân hàng', style: { borderColor: 'var(--fg-status-neutral-border)', color: 'var(--fg-status-neutral-text)' } },
 };
 
+/**
+ * Cột bỏ khi bật "Gọn gàng": dự kiến 30 ngày và ngưỡng tối thiểu là cột tham chiếu —
+ * cần khi cấu hình tài khoản, không cần khi quét nhanh số dư.
+ */
+const NEAT_HIDDEN_KEYS = ['proj', 'min'];
+
+/** Lọc cột theo `NEAT_HIDDEN_KEYS` — gọi quanh mảng cột để `render` vẫn được suy luận kiểu của Table. */
+function withNeatColumns<T extends object>(columns: TableColumnsType<T>, neat: boolean): TableColumnsType<T> {
+  return neat ? columns.filter((c) => !NEAT_HIDDEN_KEYS.includes(String(c.key))) : columns;
+}
+
 export function BankAccountsScreen(): ReactNode {
   const { can, scope } = useAuth();
+  const { neat } = useUi();
   const navigate = useNavigate();
   const companies = useCompanies();
   const [kindFilter, setKindFilter] = useState<KindFilter>('all');
@@ -133,17 +145,23 @@ export function BankAccountsScreen(): ReactNode {
                       setSort(s);
                       setPage(1);
                     })}
-                    columns={withServerSort<BankAccountRow>([
+                    columns={withNeatColumns(
+                      withServerSort<BankAccountRow>([
                       {
                         title: 'Tài khoản',
                         key: 'tk',
                         render: (_v, r) => (
                           <div>
                             <FgText strong>{r.label}</FgText>
-                            <br />
-                            <FgText style="caption" color="muted">
-                              {r.is_group ? 'Tài khoản Tập đoàn' : r.company_name} · {r.account_name}
-                            </FgText>
+                            {/* "Gọn gàng": tên tài khoản đủ nhận dạng — bỏ dòng công ty · tên TK. */}
+                            {!neat ? (
+                              <>
+                                <br />
+                                <FgText style="caption" color="muted">
+                                  {r.is_group ? 'Tài khoản Tập đoàn' : r.company_name} · {r.account_name}
+                                </FgText>
+                              </>
+                            ) : null}
                           </div>
                         ),
                       },
@@ -215,7 +233,7 @@ export function BankAccountsScreen(): ReactNode {
                             </span>
                           ) : null,
                       },
-                    ], ['tk', 'kind', 'num', 'cur', 'bal', 'proj', 'min', 'st'], sort)}
+                    ], ['tk', 'kind', 'num', 'cur', 'bal', 'proj', 'min', 'st'], sort), neat)}
                   />
                   {data.total > BANK_ACCOUNT_PAGE_SIZE ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--fg-space-2)', padding: 'var(--fg-space-4) 0' }}>

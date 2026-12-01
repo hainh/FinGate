@@ -30,7 +30,7 @@ import {
 } from '@fingate/shared';
 import { ApiRequestError } from '../app/api.ts';
 import { onSortChange, withServerSort } from '../app/table-sort.ts';
-import { useAuth, useCurrentCompanyId } from '../app/store.tsx';
+import { useAuth, useCurrentCompanyId, useUi } from '../app/store.tsx';
 import { useActiveBankCodes } from '../app/v2/partners.ts';
 import {
   canArchiveLoan,
@@ -125,7 +125,7 @@ function KpiCard({ label, value, emphasis, sub, strike }: { label: string; value
 
 /* ============================== danh sách (LOAN-01) ============================== */
 
-function loanColumns(): TableColumnsType<LoanRow> {
+function loanColumns(neat: boolean): TableColumnsType<LoanRow> {
   return [
     {
       title: 'Mã',
@@ -184,7 +184,8 @@ function loanColumns(): TableColumnsType<LoanRow> {
       render: (_v, r: LoanRow) => (
         <span style={{ display: 'inline-flex', flexDirection: 'column', gap: 2 }}>
           <span className="fg-num" style={r.status === 'cancelled' ? STRUCK : undefined}>{ddmmyyyy(r.maturity_date)}</span>
-          {r.warning && r.status !== 'cancelled' ? <FgMaturityCell days={r.days_to_due} tone={r.warning.tone} label={r.warning.label} /> : null}
+          {/* "Gọn gàng": ẩn chip quá hạn ("⛔ qua hạn N ngày") — trạng thái đã có ở cột Trạng thái; các mức báo hạn khác giữ. */}
+          {r.warning && r.status !== 'cancelled' && !(neat && r.days_to_due < 0) ? <FgMaturityCell days={r.days_to_due} tone={r.warning.tone} label={r.warning.label} /> : null}
         </span>
       ),
     },
@@ -460,6 +461,7 @@ const LOAN_PAGE_SIZE = 50;
 export function BankDebtListScreen(): ReactNode {
   const [searchParams, setSearchParams] = useSearchParams();
   const { can } = useAuth();
+  const { neat } = useUi();
   const status = searchParams.get('status') || undefined;
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim(), 300);
@@ -552,7 +554,7 @@ export function BankDebtListScreen(): ReactNode {
                 <FgTable
                   rowKey="_id"
                   dataSource={data.items}
-                  columns={withServerSort(loanColumns(), LOAN_SORT_KEYS, sort, LOAN_DEFAULT_SORT)}
+                  columns={withServerSort(loanColumns(neat), LOAN_SORT_KEYS, sort, LOAN_DEFAULT_SORT)}
                   onChange={onSortChange((v) => {
                     setPage(1);
                     setSort(v);

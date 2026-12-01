@@ -460,6 +460,7 @@ export function FgMoney({
 /**
  * Hiển thị tiền theo kiểu bảng Ngân hàng: bản ĐẦY ĐỦ ở trên + bản RÚT GỌN
  * (mờ, nhỏ) ở dưới — chỉ khi khác nhau. Dùng cho các ô/KPI từng hiển thị compact đơn lẻ.
+ * "Gọn gàng" (ui.neat): bỏ hẳn dòng rút gọn, chỉ giữ bản đầy đủ.
  */
 export function FgMoneyStack({
   value,
@@ -478,6 +479,9 @@ export function FgMoneyStack({
   strike?: boolean;
 }): ReactNode {
   const m = toMoney(value as never);
+  const ui = useUi();
+  // "Gọn gàng": chỉ giữ bản đầy đủ, bỏ dòng số tiền dạng ngắn bên dưới.
+  const neat = !!ui?.neat;
   if (m === null) {
     return <FgMoney value={null} mode="full" missingLabel={missingLabel} emphasis={emphasis} className={className} style={style} />;
   }
@@ -489,7 +493,7 @@ export function FgMoneyStack({
       style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.35, ...style }}
     >
       <FgMoney value={m} mode="full" emphasis={emphasis} style={strike ? { textDecoration: 'line-through' } : undefined} />
-      {compact !== full ? (
+      {!neat && compact !== full ? (
         <span style={{ textDecoration: strike ? 'line-through' : undefined, fontSize: 'var(--fg-font-caption-size)', lineHeight: 'var(--fg-font-caption-line)', color: 'var(--fg-text-muted)' }}>
           {compact}
         </span>
@@ -501,12 +505,14 @@ export function FgMoneyStack({
 /**
  * Ngày giờ trong ô bảng: ngày ở dòng 1, giờ ở dòng 2 (chỉ khi có giờ), căn phải.
  * `value` là ISO (`…T…`) hoặc `YYYY-MM-DD`; trống/không hợp lệ → `—`.
+ * "Gọn gàng" (ui.neat): bỏ dòng giờ, chỉ còn ngày/tháng/năm.
  */
 export function FgDateTime({ value, seconds = false }: { value: string | null | undefined; seconds?: boolean }): ReactNode {
+  const ui = useUi();
   if (!value) return '—';
   const d = dayjs(value);
   if (!d.isValid()) return '—';
-  const hasTime = value.includes('T');
+  const hasTime = value.includes('T') && !ui?.neat;
   return (
     <span className="fg-num" style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.35, whiteSpace: 'nowrap' }}>
       <span>{d.format('DD/MM/YYYY')}</span>

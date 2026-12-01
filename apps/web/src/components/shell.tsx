@@ -113,7 +113,7 @@ function FgFetchIndicator(): ReactNode {
 
 export function FgAppShell({ children }: { children: ReactNode }): ReactNode {
   const { me, can, logout, scope, setScope } = useAuth();
-  const { theme, setTheme, resolved, density, setDensity, alwaysCards, setAlwaysCards } = useUi();
+  const { theme, setTheme, resolved, density, setDensity, alwaysCards, setAlwaysCards, neat, setNeat } = useUi();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
@@ -332,6 +332,10 @@ export function FgAppShell({ children }: { children: ReactNode }): ReactNode {
               Dạng thẻ
             </Checkbox>
           ) : null}
+
+          <Checkbox checked={neat} onChange={(e) => setNeat(e.target.checked)} style={{ whiteSpace: 'nowrap' }}>
+            Gọn gàng
+          </Checkbox>
 
           <Link to="/cho-toi-duyet" aria-label="Chờ tôi duyệt" style={{ color: 'var(--fg-text-secondary)' }}>
             <Badge count={badges?.counts?.awaiting_me ?? 0} size="small" offset={[2, -2]}>

@@ -26,7 +26,7 @@ import {
 } from '@fingate/shared';
 import { ApiRequestError } from '../app/api.ts';
 import { onSortChange, withServerSort } from '../app/table-sort.ts';
-import { useAuth, useCurrentCompanyId } from '../app/store.tsx';
+import { useAuth, useCurrentCompanyId, useUi } from '../app/store.tsx';
 import { usePartner } from '../app/v2/partners.ts';
 import {
   AGING_BUCKET_LABEL,
@@ -129,7 +129,8 @@ function KpiCard({ label, value, emphasis }: { label: string; value: MoneyWire; 
 
 /* ============================== danh sách công nợ (DEBT-01 / DEBT-03) ============================== */
 
-function debtColumns(): TableColumnsType<DebtRow> {
+/** `neat` (chế độ "Gọn gàng"): bỏ dòng phụ của cột Đối tác và badge của cột Hạn; tiền/ngày đã tự gọn qua FgMoneyStack/FgDateTime. */
+function debtColumns(neat: boolean): TableColumnsType<DebtRow> {
   return [
     {
       title: 'Mã',
@@ -147,10 +148,13 @@ function debtColumns(): TableColumnsType<DebtRow> {
       render: (_v, r: DebtRow) => (
         <div>
           <div>{partnerNameOf(r)}</div>
-          <FgText style="caption" color="muted">
-            {PARTY_LABEL[r.party_type] ?? r.party_type}
-            {r.company_name ? ` · ${r.company_name}` : ''}
-          </FgText>
+          {/* "Gọn gàng": bỏ hẳn dòng phụ (loại đối tác · công ty) dưới tên đối tác. */}
+          {!neat ? (
+            <FgText style="caption" color="muted">
+              {PARTY_LABEL[r.party_type] ?? r.party_type}
+              {r.company_name ? ` · ${r.company_name}` : ''}
+            </FgText>
+          ) : null}
         </div>
       ),
     },
@@ -191,13 +195,16 @@ function debtColumns(): TableColumnsType<DebtRow> {
       render: (v: string, r: DebtRow) => (
         <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, whiteSpace: 'nowrap' }}>
           <span className="fg-num">{ddmmyyyy(v)}</span>
-          {r.days_overdue > 0 ? (
-            <FgToneChip tone="danger">⛔ {r.days_overdue} ngày</FgToneChip>
-          ) : (
-            <FgText style="caption" color="muted">
-              đúng hạn
-            </FgText>
-          )}
+          {/* "Gọn gàng": ẩn dòng badge (chip quá hạn / "đúng hạn"), cột Hạn chỉ còn ngày. */}
+          {!neat ? (
+            r.days_overdue > 0 ? (
+              <FgToneChip tone="danger">⛔ {r.days_overdue} ngày</FgToneChip>
+            ) : (
+              <FgText style="caption" color="muted">
+                đúng hạn
+              </FgText>
+            )
+          ) : null}
         </span>
       ),
     },
@@ -214,6 +221,7 @@ function debtColumns(): TableColumnsType<DebtRow> {
 /** Ma trận tuổi nợ theo đối tác & hướng (US-DEBT-03): chỉ khoản còn dư. */
 function DebtAgingPanel({ direction }: { direction?: DebtDirection }): ReactNode {
   const query = useDebtAging({ direction });
+  const { neat } = useUi();
   return (
     <FgQuery query={query} skeleton={<FgSkeletonTable rows={5} cols={7} />}>
       {(d) => {
@@ -240,9 +248,12 @@ function DebtAgingPanel({ direction }: { direction?: DebtDirection }): ReactNode
                   )}
                 </div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <FgText style="caption" color="muted">
-                    {r.company_name}
-                  </FgText>
+                  {/* "Gọn gàng": ẩn dòng công ty dưới tên đối tác (chip hướng giữ nguyên — không thuộc cột Hạn). */}
+                  {!neat ? (
+                    <FgText style="caption" color="muted">
+                      {r.company_name}
+                    </FgText>
+                  ) : null}
                   <FgToneChip tone={DIRECTION_TONE[r.direction]}>{DEBT_DIRECTION_LABEL[r.direction]}</FgToneChip>
                 </div>
               </div>
@@ -292,6 +303,7 @@ function DebtAgingPanel({ direction }: { direction?: DebtDirection }): ReactNode
 export function DebtListScreen(): ReactNode {
   const [searchParams, setSearchParams] = useSearchParams();
   const { can } = useAuth();
+  const { neat } = useUi();
   const view = searchParams.get('view') === 'aging' ? 'aging' : 'list';
   // `side` là đường dẫn v1 (/cong-no/phai-thu → ?side=debit): vẫn đọc được, quy về hướng.
   const sideParam = searchParams.get('side');
@@ -415,7 +427,7 @@ export function DebtListScreen(): ReactNode {
                 </div>
               );
             }
-            const columns = withServerSort(debtColumns(), DEBT_SORT_KEYS, sort, DEBT_DEFAULT_SORT);
+            const columns = withServerSort(debtColumns(neat), DEBT_SORT_KEYS, sort, DEBT_DEFAULT_SORT);
             const onTableChange = onSortChange((v) => setParam('sort', v || undefined));
             const open = data.items.filter((r) => minorOf(r.remaining) > 0n);
             const settled = data.items.filter((r) => minorOf(r.remaining) <= 0n);
@@ -773,6 +785,7 @@ export function DebtDetailScreen(): ReactNode {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { can } = useAuth();
+  const { neat } = useUi();
   const query = useDebt(id);
   const unlink = useRemoveDebtOffset(id ?? '');
   const del = useDeleteDebt();
@@ -812,9 +825,12 @@ export function DebtDetailScreen(): ReactNode {
               <FgToneChip tone={DEBT_FILL_LABEL[d.status].tone}>{DEBT_FILL_LABEL[d.status].label}</FgToneChip>
               {remaining > 0n ? (
                 d.days_overdue > 0 ? (
-                  <FgToneChip tone="danger">
-                    ⛔ Quá hạn {d.days_overdue} ngày · {AGING_BUCKET_LABEL[d.aging_bucket]}
-                  </FgToneChip>
+                  // "Gọn gàng": ẩn chip cảnh báo quá hạn (chip trạng thái khác vẫn giữ) — KHÔNG dồn vào nhánh "Chưa đến hạn".
+                  neat ? null : (
+                    <FgToneChip tone="danger">
+                      ⛔ Quá hạn {d.days_overdue} ngày · {AGING_BUCKET_LABEL[d.aging_bucket]}
+                    </FgToneChip>
+                  )
                 ) : (
                   <FgToneChip tone="info">Chưa đến hạn</FgToneChip>
                 )

@@ -24,9 +24,25 @@ import {
   type Money,
 } from '@fingate/shared';
 import { ApiRequestError } from '../app/api.ts';
-import { useBankAccounts, useDecisionPack, useTransition, type TransitionInput } from '../app/queries.ts';
+import {
+  useBankAccounts,
+  useDecisionPack,
+  useTransition,
+  type TransitionInput,
+} from '../app/queries.ts';
 import type { DocumentDetail, QueueRow } from '../app/types.ts';
-import { FgAlert, FgButton, FgField, FgInput, FgMoney, FgPassword, FgSelect, FgStatusChip, FgTextarea, FgText } from '../components/primitives.tsx';
+import {
+  FgAlert,
+  FgButton,
+  FgField,
+  FgInput,
+  FgMoney,
+  FgPassword,
+  FgSelect,
+  FgStatusChip,
+  FgTextarea,
+  FgText,
+} from '../components/primitives.tsx';
 import { FgModal } from '../components/uitk.tsx';
 import { FgDecisionPack, directionOf } from '../components/finance.tsx';
 import { LoanBanner } from '../components/voucher-v2.tsx';
@@ -58,24 +74,46 @@ function StepUpModal({
       footer={
         <>
           <FgButton onClick={onCancel}>Hủy</FgButton>
-          <FgButton variant="primary" loading={busy} disabled={value.length < 4} onClick={() => onSubmit({ method, value })}>
+          <FgButton
+            variant="primary"
+            loading={busy}
+            disabled={value.length < 4}
+            onClick={() => onSubmit({ method, value })}
+          >
             Xác thực
           </FgButton>
         </>
       }
     >
-      <FgAlert tone="info" title="Đây là hành động nhạy cảm — xác minh lại danh tính của bạn." description="Nhập mật khẩu tài khoản hoặc mã OTP từ ứng dụng xác thực." />
+      <FgAlert
+        tone="info"
+        title="Đây là hành động nhạy cảm — xác minh lại danh tính của bạn."
+        description="Nhập mật khẩu tài khoản hoặc mã OTP từ ứng dụng xác thực."
+      />
       <div style={{ display: 'flex', gap: 8, margin: '16px 0 8px' }}>
-        <FgButton size="small" variant={method === 'password' ? 'primary' : 'secondary'} onClick={() => setMethod('password')}>
+        <FgButton
+          size="small"
+          variant={method === 'password' ? 'primary' : 'secondary'}
+          onClick={() => setMethod('password')}
+        >
           Mật khẩu
         </FgButton>
-        <FgButton size="small" variant={method === 'otp' ? 'primary' : 'secondary'} onClick={() => setMethod('otp')}>
+        <FgButton
+          size="small"
+          variant={method === 'otp' ? 'primary' : 'secondary'}
+          onClick={() => setMethod('otp')}
+        >
           OTP 6 số
         </FgButton>
       </div>
       <FgField label={method === 'password' ? 'Mật khẩu' : 'Mã OTP'} error={error}>
         {method === 'password' ? (
-          <FgPassword autoFocus value={value} onChange={(e) => setValue(e.target.value)} autoComplete="current-password" />
+          <FgPassword
+            autoFocus
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            autoComplete="current-password"
+          />
         ) : (
           <FgInput
             autoFocus
@@ -102,9 +140,18 @@ export interface RunExtra {
 export function useTransitionRunner() {
   const transition = useTransition();
   const [stepUp, setStepUp] = useState<null | { input: TransitionInput; extra: RunExtra }>(null);
-  const [retype, setRetype] = useState<null | { input: TransitionInput; extra: RunExtra; expected: string; increaseFrom: string | null }>(null);
+  const [retype, setRetype] = useState<null | {
+    input: TransitionInput;
+    extra: RunExtra;
+    expected: string;
+    increaseFrom: string | null;
+  }>(null);
   const [conflict, setConflict] = useState<null | { message: string }>(null);
-  const [hardError, setHardError] = useState<null | { title: string; detail?: string; code: string }>(null);
+  const [hardError, setHardError] = useState<null | {
+    title: string;
+    detail?: string;
+    code: string;
+  }>(null);
   const [stepErr, setStepErr] = useState<string | null>(null);
   // thành công có thể đến MUỘN (sau step-up/gõ lại số tiền) → cờ để caller đóng modal/bước tiếp
   const [success, setSuccess] = useState(0);
@@ -136,7 +183,8 @@ export function useTransitionRunner() {
           input,
           extra,
           expected: String(p.data?.amount_minor ?? ''),
-          increaseFrom: p.data?.previous_amount_minor != null ? String(p.data.previous_amount_minor) : null,
+          increaseFrom:
+            p.data?.previous_amount_minor != null ? String(p.data.previous_amount_minor) : null,
         });
         return false;
       }
@@ -174,7 +222,10 @@ export function useTransitionRunner() {
           busy={transition.isPending}
           onCancel={() => setRetype(null)}
           onConfirm={async (m) => {
-            const okDone = await attempt(retype.input, { ...retype.extra, confirm_amount_minor: m });
+            const okDone = await attempt(retype.input, {
+              ...retype.extra,
+              confirm_amount_minor: m,
+            });
             if (okDone) setRetype(null);
           }}
         />
@@ -190,12 +241,33 @@ export function useTransitionRunner() {
           }}
           onCancel={() => setConflict(null)}
         >
-          <FgAlert tone="warning" title="Xung đột phiên bản (FG-WF-011)" description={`${conflict.message} Vui lòng tải lại để xem trạng thái mới nhất — bạn KHÔNG ghi đè lên người đã duyệt.`} />
+          <FgAlert
+            tone="warning"
+            title="Xung đột phiên bản (FG-WF-011)"
+            description={`${conflict.message} Vui lòng tải lại để xem trạng thái mới nhất — bạn KHÔNG ghi đè lên người đã duyệt.`}
+          />
         </FgModal>
       ) : null}
       {hardError ? (
-        <FgModal open title="Không thực hiện được" onCancel={() => setHardError(null)} onOk={() => setHardError(null)} okText="Đã hiểu">
-          <FgAlert tone="danger" title={`${hardError.title}`} description={<>{hardError.detail}<div style={{ marginTop: 4, fontFamily: 'var(--fg-font-mono)', fontSize: 11 }}>{hardError.code}</div></>} />
+        <FgModal
+          open
+          title="Không thực hiện được"
+          onCancel={() => setHardError(null)}
+          onOk={() => setHardError(null)}
+          okText="Đã hiểu"
+        >
+          <FgAlert
+            tone="danger"
+            title={`${hardError.title}`}
+            description={
+              <>
+                {hardError.detail}
+                <div style={{ marginTop: 4, fontFamily: 'var(--fg-font-mono)', fontSize: 11 }}>
+                  {hardError.code}
+                </div>
+              </>
+            }
+          />
         </FgModal>
       ) : null}
     </>
@@ -249,8 +321,9 @@ function RetypeAmountModal({
           title="Bạn đang tăng số tiền của phiếu chi"
           description={
             <>
-              Từ <strong>{formatMoney(increaseFrom, { mode: 'full' })}</strong> lên <strong>{formatMoney(expected, { mode: 'full' })}</strong>. Gõ lại đúng số tiền
-              mới để xác nhận. Thao tác được ghi vào lịch sử phê duyệt và audit log.
+              Từ <strong>{formatMoney(increaseFrom, { mode: 'full' })}</strong> lên{' '}
+              <strong>{formatMoney(expected, { mode: 'full' })}</strong>. Gõ lại đúng số tiền mới để
+              xác nhận. Thao tác được ghi vào lịch sử phê duyệt và audit log.
             </>
           }
         />
@@ -258,7 +331,12 @@ function RetypeAmountModal({
         <FgAlert
           tone="warning"
           title="Khoản này ngoài ngân sách / vượt ngưỡng — xác nhận có chủ đích."
-          description={<>Gõ lại đúng số tiền <strong>{formatMoney(expected, { mode: 'full' })}</strong> để tiếp tục.</>}
+          description={
+            <>
+              Gõ lại đúng số tiền <strong>{formatMoney(expected, { mode: 'full' })}</strong> để tiếp
+              tục.
+            </>
+          }
         />
       )}
       <div style={{ marginTop: 16 }}>
@@ -288,7 +366,15 @@ export function ApprovalConfirmModal({
   onDone,
 }: {
   doc: DocumentDetail;
-  action: 'approve' | 'reject' | 'request_changes' | 'submit' | 'pay' | 'queue_payment' | 'approve_with_reason' | 'cancel';
+  action:
+    | 'approve'
+    | 'reject'
+    | 'request_changes'
+    | 'submit'
+    | 'pay'
+    | 'queue_payment'
+    | 'approve_with_reason'
+    | 'cancel';
   onClose: () => void;
   onDone: () => void;
 }): ReactNode {
@@ -311,7 +397,10 @@ export function ApprovalConfirmModal({
   // Cấp duyệt phiếu chi có thể đổi số tiền; TĂNG so với đề nghị ban đầu phải xác nhận lại.
   // §11.5: đã có lượt R3 (vay để chi) ⇒ số tiền đã khoá; server trả FG-WF-005 nếu vẫn đổi.
   const amountLocked = hasAutoLoanRun(doc.automation_runs);
-  const canEditAmount = (action === 'approve' || action === 'approve_with_reason') && doc.kind === 'spend' && !amountLocked;
+  const canEditAmount =
+    (action === 'approve' || action === 'approve_with_reason') &&
+    doc.kind === 'spend' &&
+    !amountLocked;
   const [amountText, setAmountText] = useState('');
   const [amountErr, setAmountErr] = useState<string | null>(null);
   const [amountConfirm, setAmountConfirm] = useState<null | { nextMinor: bigint }>(null);
@@ -324,7 +413,11 @@ export function ApprovalConfirmModal({
     if (runner.success > 0) onDone();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runner.success]);
-  const needsReason = action === 'reject' || action === 'request_changes' || action === 'approve_with_reason' || action === 'cancel';
+  const needsReason =
+    action === 'reject' ||
+    action === 'request_changes' ||
+    action === 'approve_with_reason' ||
+    action === 'cancel';
   const label: Record<string, string> = {
     approve: `Duyệt khoản ${formatMoney(amount, { mode: 'compact' })}`,
     approve_with_reason: `Duyệt trước ${formatMoney(amount, { mode: 'compact' })}`,
@@ -339,7 +432,9 @@ export function ApprovalConfirmModal({
 
   /** `confirmMinor` chỉ truyền khi người duyệt ĐÃ GÕ LẠI số tiền (tăng số tiền / khoản lớn) — tuyệt đối không echo tự động. */
   const send = async (amountMinor?: string, confirmMinor?: string) => {
-    const execution: TransitionInput['execution'] = isPay ? { paid_at: paidAt, bank_ref: bankRef.trim() || undefined } : undefined;
+    const execution: TransitionInput['execution'] = isPay
+      ? { paid_at: paidAt, bank_ref: bankRef.trim() || undefined }
+      : undefined;
     await runner.runAsync({
       id: doc._id,
       action,
@@ -408,7 +503,10 @@ export function ApprovalConfirmModal({
     >
       {action === 'approve_with_reason' ? (
         <div style={{ marginBottom: 12 }}>
-          <div className="fg-stripe-fast">⚡ Bạn đang duyệt TRƯỚC cấp dưới chưa xong — lý do sẽ vào audit log và hiển thị cho mọi người.</div>
+          <div className="fg-stripe-fast">
+            ⚡ Bạn đang duyệt TRƯỚC cấp dưới chưa xong — lý do sẽ vào audit log và hiển thị cho mọi
+            người.
+          </div>
         </div>
       ) : null}
       {/* US-AUTO-04: duyệt phiếu chi vốn vay phải thấy rõ ngân hàng, số tiền và kỳ hạn */}
@@ -417,7 +515,13 @@ export function ApprovalConfirmModal({
           <LoanBanner loan={doc.options.loan} />
         </div>
       ) : null}
-      {pack.data ? <FgDecisionPack pack={pack.data} direction={directionOf(doc.kind)} /> : <FgText style="bodyS" color="muted">Đang tải 7 câu hỏi kiểm soát…</FgText>}
+      {pack.data ? (
+        <FgDecisionPack pack={pack.data} direction={directionOf(doc.kind)} />
+      ) : (
+        <FgText style="bodyS" color="muted">
+          Đang tải 7 câu hỏi kiểm soát…
+        </FgText>
+      )}
       {pack.data?.evidence.missing.length ? (
         <div style={{ marginBottom: 12 }}>
           <FgAlert
@@ -444,7 +548,9 @@ export function ApprovalConfirmModal({
           </FgField>
         </div>
       ) : null}
-      {amountLocked && doc.kind === 'spend' && (action === 'approve' || action === 'approve_with_reason') ? (
+      {amountLocked &&
+      doc.kind === 'spend' &&
+      (action === 'approve' || action === 'approve_with_reason') ? (
         <div style={{ marginTop: 16 }}>
           <FgAlert
             tone="attention"
@@ -454,7 +560,14 @@ export function ApprovalConfirmModal({
         </div>
       ) : null}
       {isPay ? (
-        <div style={{ marginTop: 16, display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
+        <div
+          style={{
+            marginTop: 16,
+            display: 'grid',
+            gap: 12,
+            gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))',
+          }}
+        >
           <FgField label="Ngày thực chi *" help="Mặc định hôm nay; không chọn ngày sau hôm nay">
             <DatePicker
               value={dayjs(paidAt)}
@@ -468,8 +581,16 @@ export function ApprovalConfirmModal({
             />
           </FgField>
           {doc.kind === 'spend' ? (
-            <FgField label="Số tham chiếu ngân hàng" help="Không bắt buộc. Mã giao dịch trên UNC / sao kê ngân hàng">
-              <FgInput value={bankRef} onChange={(e) => setBankRef(e.target.value)} maxLength={80} placeholder="VD: FT26294xxxx" />
+            <FgField
+              label="Số tham chiếu ngân hàng"
+              help="Không bắt buộc. Mã giao dịch trên UNC / sao kê ngân hàng"
+            >
+              <FgInput
+                value={bankRef}
+                onChange={(e) => setBankRef(e.target.value)}
+                maxLength={80}
+                placeholder="VD: FT26294xxxx"
+              />
             </FgField>
           ) : null}
         </div>
@@ -495,10 +616,18 @@ export function ApprovalConfirmModal({
       ) : null}
       <div style={{ marginTop: 16 }}>
         <FgField
-          label={needsReason || pack.data?.evidence.missing.length ? 'Ý kiến / lý do (bắt buộc khi thiếu chứng từ hoặc từ chối — tối thiểu 20 ký tự khi override)' : 'Ý kiến (không bắt buộc)'}
+          label={
+            needsReason || pack.data?.evidence.missing.length
+              ? 'Ý kiến / lý do (bắt buộc khi thiếu chứng từ hoặc từ chối — tối thiểu 20 ký tự khi override)'
+              : 'Ý kiến (không bắt buộc)'
+          }
           error={needsReason && opinion && opinion.trim().length < 5 ? 'Cần nêu rõ lý do.' : null}
         >
-          <FgTextarea value={opinion} onChange={(e) => setOpinion(e.target.value)} placeholder="VD: Đã đối chiếu hợp đồng 45/2026, phụ lục 1 đầy đủ." />
+          <FgTextarea
+            value={opinion}
+            onChange={(e) => setOpinion(e.target.value)}
+            placeholder="VD: Đã đối chiếu hợp đồng 45/2026, phụ lục 1 đầy đủ."
+          />
         </FgField>
       </div>
       {amountConfirm ? (
@@ -519,13 +648,25 @@ export function ApprovalConfirmModal({
 }
 
 /** dùng chung để hiển thị ladder modals ngoài confirm (bulk). */
-export function TransitionModals({ runner }: { runner: ReturnType<typeof useTransitionRunner> }): ReactNode {
+export function TransitionModals({
+  runner,
+}: {
+  runner: ReturnType<typeof useTransitionRunner>;
+}): ReactNode {
   return runner.modals;
 }
 
 /* ================= duyệt hàng loạt (OVL-03) ================= */
 
-export function BulkApproveModal({ rows, onClose, onDone }: { rows: QueueRow[]; onClose: () => void; onDone: () => void }): ReactNode {
+export function BulkApproveModal({
+  rows,
+  onClose,
+  onDone,
+}: {
+  rows: QueueRow[];
+  onClose: () => void;
+  onDone: () => void;
+}): ReactNode {
   const runner = useTransitionRunner();
   const [idx, setIdx] = useState(0);
   const [doneCount, setDoneCount] = useState(0);
@@ -556,7 +697,12 @@ export function BulkApproveModal({ rows, onClose, onDone }: { rows: QueueRow[]; 
             loading={runner.busy}
             onClick={async () => {
               // không tự tiến — useEffect(runner.success) xử lý khi attempt thành công thật
-              await runner.runAsync({ id: row._id, action: 'approve', if_match: row.version, opinion: opinion || undefined });
+              await runner.runAsync({
+                id: row._id,
+                action: 'approve',
+                if_match: row.version,
+                opinion: opinion || undefined,
+              });
             }}
           >
             Duyệt {formatMoney(amount, { mode: 'compact' })} · còn {rows.length - idx} hồ sơ
@@ -584,11 +730,16 @@ export function BulkApproveModal({ rows, onClose, onDone }: { rows: QueueRow[]; 
       </div>
       <div style={{ marginTop: 12 }}>
         <FgField label="Ý kiến chung (áp dụng cho tất cả)">
-          <FgInput value={opinion} onChange={(e) => setOpinion(e.target.value)} placeholder="VD: Đối chiếu hợp đồng ngày 15/8, đủ hồ sơ." />
+          <FgInput
+            value={opinion}
+            onChange={(e) => setOpinion(e.target.value)}
+            placeholder="VD: Đối chiếu hợp đồng ngày 15/8, đủ hồ sơ."
+          />
         </FgField>
       </div>
       <FgText style="caption" color="muted">
-        Nếu một hồ sơ cần bước xác thực (OTP / gõ lại số tiền) hoặc bị người khác duyệt trước, quá trình dừng lại để bạn xử lý từng cái — không ghi đè im lặng.
+        Nếu một hồ sơ cần bước xác thực (OTP / gõ lại số tiền) hoặc bị người khác duyệt trước, quá
+        trình dừng lại để bạn xử lý từng cái — không ghi đè im lặng.
       </FgText>
       {runner.modals}
     </FgModal>

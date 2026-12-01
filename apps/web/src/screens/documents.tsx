@@ -29,11 +29,11 @@ import { FgButton, FgCheckbox, FgDateTime, FgMoneyStack, FgSelect, FgStatusChip,
 import { FgEmptyState, FgPagination, FgSkeletonTable, FgTable, FgTabs, useIsCardView } from '../components/uitk.tsx';
 import { FgPageHeader } from '../components/shell.tsx';
 import { FgQuery, useDebounced } from '../components/pagekit.tsx';
-import { SCOPE_ALL, useAuth } from '../app/store.tsx';
+import { SCOPE_ALL, useAuth, useUi } from '../app/store.tsx';
 import { OwnerLine } from '../components/finance.tsx';
-import { TagChip, TagFilter } from '../components/tag-input.tsx';
+import { TagFilter } from '../components/tag-input.tsx';
 import { usePartner, usePartnerList } from '../app/v2/partners.ts';
-import type { DocTagRef } from '../app/v2/documents.ts';
+// import type { DocTagRef } from '../app/v2/documents.ts';
 import { BulkApproveModal } from './approve-modal.tsx';
 
 const STATUS_OPTIONS = [
@@ -102,22 +102,24 @@ const INCOME_LANES = [
 ];
 
 /** Tag trong một ô: tối đa 2 chip, phần còn lại thành "+N". */
-function TagList({ tags }: { tags: DocTagRef[] }): ReactNode {
-  // bỏ mục null/thiếu (phản hồi cũ): một mục hỏng không được làm sập cả danh sách
-  const list = tags.filter((t): t is DocTagRef => !!t);
-  if (!list.length) return <FgText style="caption" color="muted">—</FgText>;
-  const shown = list.slice(0, 2);
-  return (
-    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4, maxWidth: '100%' }}>
-      {shown.map((t) => (
-        <TagChip key={t._id} name={t.name} color={t.color} />
-      ))}
-      {list.length > shown.length ? <FgText style="caption" color="muted">+{list.length - shown.length}</FgText> : null}
-    </span>
-  );
-}
+// function TagList({ tags }: { tags: DocTagRef[] }): ReactNode {
+//   // bỏ mục null/thiếu (phản hồi cũ): một mục hỏng không được làm sập cả danh sách
+//   const list = tags.filter((t): t is DocTagRef => !!t);
+//   if (!list.length) return <FgText style="caption" color="muted">—</FgText>;
+//   const shown = list.slice(0, 2);
+//   return (
+//     <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4, maxWidth: '100%' }}>
+//       {shown.map((t) => (
+//         <TagChip key={t._id} name={t.name} color={t.color} />
+//       ))}
+//       {list.length > shown.length ? <FgText style="caption" color="muted">+{list.length - shown.length}</FgText> : null}
+//     </span>
+//   );
+// }
 
 export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow> {
+  // "Gọn gàng": cột dựng ở đây nên cờ đọc ở đây (không phải màn hình gọi hook).
+  const { neat } = useUi();
   return useMemo(
     () =>
       [
@@ -125,18 +127,24 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
           title: 'Mã / loại',
           dataIndex: 'code',
           key: 'code',
-          render: (_v: unknown, r: QueueRow) => (
-            <div>
-              <Link to={deepLink(r)} className="fg-link" style={{ fontWeight: 500 }}>
-                {r.code}
-              </Link>
-              <br />
-              <FgText style="caption" color="muted">
-                {r.kind_label}
-                {r.fast_tracked_by ? ` · ⚡ Đã duyệt trước bởi ${r.fast_tracked_by}` : ''}
-              </FgText>
-            </div>
-          ),
+          render: (_v: unknown, r: QueueRow) => {
+            // "Gọn gàng": bỏ dòng "loại phiếu" (kind_label); dòng ⚡ duyệt-before là thông tin riêng, giữ khi còn nó.
+            const hint = r.fast_tracked_by ? `⚡ Đã duyệt trước bởi ${r.fast_tracked_by}` : '';
+            const caption = neat ? hint : r.kind_label + (hint ? ` · ${hint}` : '');
+            return (
+              <div>
+                <Link to={deepLink(r)} className="fg-link" style={{ fontWeight: 500 }}>
+                  {r.code}
+                </Link>
+                {!neat || caption ? (
+                  <>
+                    <br />
+                    <FgText style="caption" color="muted">{caption}</FgText>
+                  </>
+                ) : null}
+              </div>
+            );
+          },
         },
         {
           title: 'Nội dung',
@@ -172,12 +180,11 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
             </FgText>
           ),
         },
-        {
-          title: 'Tag',
-          key: 'tags',
-          width: 240,
-          render: (_v: unknown, r: QueueRow) => <TagList tags={r.tags ?? []} />,
-        },
+        // {
+        //   title: 'Tag',
+        //   key: 'tags',
+        //   render: (_v: unknown, r: QueueRow) => <TagList tags={r.tags ?? []} />,
+        // },
         {
           title: 'Số tiền',
           dataIndex: 'amount',
@@ -189,14 +196,16 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
           title: 'Trạng thái',
           dataIndex: 'status',
           key: 'status',
-          render: (_v: unknown, r: QueueRow) => <FgStatusChip status={r.status} overdue={r.overdue} waitingDays={r.waiting_days} />,
+          // "Gọn gàng": chip "! Quá hạn" là tín hiệu phụ, trạng thái + hạn ngày đã nói lên việc đó.
+          render: (_v: unknown, r: QueueRow) => <FgStatusChip status={r.status} overdue={!neat && r.overdue} waitingDays={r.waiting_days} />,
         },
         {
           title: 'Bàn xử lý',
           key: 'waiting',
           render: (_v: unknown, r: QueueRow) =>
             r.current_owner ? (
-              <OwnerLine owner={r.owner_name ?? r.current_owner} roleLabel={r.current_owner} waitingDays={r.waiting_days} />
+              // "Gọn gàng": bỏ vế "· đã chờ N ngày" — bàn xử lý vẫn hiện, chỉ bớt chi tiết phụ.
+              <OwnerLine owner={r.owner_name ?? r.current_owner} roleLabel={r.current_owner} waitingDays={neat ? 0 : r.waiting_days} />
             ) : (
               <FgText style="caption" color="muted">
                 —
@@ -213,7 +222,8 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
             return (
               <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                 <FgDateTime value={v} />
-                {late ? (
+                {/* "Gọn gàng": bỏ chip "Quá hạn" — bản thân ngày hạn trễ đã tự nói. */}
+                {!neat && late ? (
                   <span className="fg-chip" style={{ borderColor: 'var(--fg-status-danger-border)', color: 'var(--fg-status-danger-text)', background: 'var(--fg-status-danger-bg)' }}>
                     Quá hạn
                   </span>
@@ -234,7 +244,7 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
             ]
           : []),
       ] as TableColumnsType<QueueRow>,
-    [showCreatedAt],
+    [showCreatedAt, neat],
   );
 }
 

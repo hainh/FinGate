@@ -716,6 +716,56 @@ body {
   overflow-wrap: break-word;
 }
 
+/* ---------------- "Gọn gàng" (ui.neat) — bảng cô đọng hết mức ----------------
+ *
+ * Bật từ checkbox trên header. Chỉ đổi cỡ chữ + khoảng cách ô; phần nội dung thừa
+ * (số tiền dạng ngắn, dòng giờ, chip phụ) do chính cell renderer bỏ ra.
+ * `!important` vì antd 6 bơm token padding/font-size của `size` bằng CSS-in-JS
+ * (style động, vào sau styles.css) — không đè được bằng specificity thông thường.
+ */
+
+.fg-table-neat .ant-table,
+.fg-table-neat .ant-table-cell {
+  font-size: 11px !important;
+}
+
+.fg-table-neat .ant-table-cell {
+  padding: 2px 2px !important;
+}
+
+/* chip quá nhỏ ở 11px nên giữ caption; nhưng bỏ gap để ô sát nhau */
+.fg-table-neat .fg-chip {
+  gap: 3px;
+  padding: 0 5px;
+}
+
+/* bản mobile (dạng thẻ): cùng tinh thần 11px + padding 2px */
+.fg-mcards-neat,
+.fg-mcards-neat .fg-mcard-row,
+.fg-mcards-neat .fg-mcard-value,
+.fg-mcards-neat .fg-mcard-head-main {
+  font-size: 11px;
+}
+
+.fg-mcards-neat .fg-mcard {
+  padding: 2px 2px;
+}
+
+.fg-mcards-neat .fg-mcard-row {
+  gap: var(--fg-space-1);
+  line-height: 1.4;
+}
+
+.fg-mcards-neat .fg-mcard-body {
+  margin-top: 2px;
+  gap: 1px;
+}
+
+.fg-mcards-neat .fg-mcard-expand {
+  margin-top: 2px;
+  padding-top: 2px;
+}
+
 /* ---------------- ô tick vùng chạm lớn (FgCheckbox, DS §5.4) ---------------- */
 
 /*

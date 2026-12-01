@@ -312,6 +312,8 @@ export function useIsCardView(): boolean {
 export function FgTable<T extends object>({ size, mobileCards = true, dataSource, className, ...props }: FgTableProps<T>): ReactNode {
   const ui = useUi();
   const density = ui?.density;
+  // "Gọn gàng": font 11px + padding ô 2px cho cả bảng lẫn card list (xem .fg-table-neat / .fg-mcards-neat).
+  const neat = !!ui?.neat;
   const isCardView = useIsCardView() || !!ui?.alwaysCards;
   const rows = dataSource ?? [];
   if (isCardView && mobileCards && rows.length > 0) {
@@ -323,6 +325,7 @@ export function FgTable<T extends object>({ size, mobileCards = true, dataSource
         onRow={props.onRow}
         expandable={props.expandable}
         pagination={props.pagination}
+        neat={neat}
       />
     );
   }
@@ -332,7 +335,7 @@ export function FgTable<T extends object>({ size, mobileCards = true, dataSource
       pagination={false}
       // auto: cột theo nội dung, bảng full width (CSS .fg-table); cột cần cố định thì đặt width
       tableLayout="auto"
-      className={`fg-table${className ? ` ${className}` : ''}`}
+      className={`fg-table${neat ? ' fg-table-neat' : ''}${className ? ` ${className}` : ''}`}
       dataSource={dataSource}
       {...props}
     />
@@ -390,6 +393,7 @@ function FgMobileCardList<T extends object>({
   onRow,
   expandable,
   pagination,
+  neat = false,
 }: {
   columns?: TableColumnsType<T>;
   dataSource: T[];
@@ -397,6 +401,8 @@ function FgMobileCardList<T extends object>({
   onRow?: TableProps<T>['onRow'];
   expandable?: TableProps<T>['expandable'];
   pagination?: TableProps<T>['pagination'];
+  /** "Gọn gàng" — font 11px, padding ô 2px (xem .fg-mcards-neat). */
+  neat?: boolean;
 }): ReactNode {
   const flat = flattenMobileColumns((columns ?? []) as unknown as FgMobileColumn<T>[]);
   const untitled = flat.filter((c) => c.title === undefined || c.title === null || c.title === '');
@@ -420,7 +426,7 @@ function FgMobileCardList<T extends object>({
   const expandedRender = expandable?.expandedRowRender;
 
   return (
-    <div className="fg-mcards">
+    <div className={`fg-mcards${neat ? ' fg-mcards-neat' : ''}`}>
       {rows.map((row, index) => {
         const key = keyOf(row, index);
         const source = onRow?.(row, index) as
