@@ -184,8 +184,9 @@ function loanColumns(neat: boolean): TableColumnsType<LoanRow> {
       render: (_v, r: LoanRow) => (
         <span style={{ display: 'inline-flex', flexDirection: 'column', gap: 2 }}>
           <span className="fg-num" style={r.status === 'cancelled' ? STRUCK : undefined}>{ddmmyyyy(r.maturity_date)}</span>
-          {/* "Gọn gàng": ẩn chip quá hạn ("⛔ qua hạn N ngày") — trạng thái đã có ở cột Trạng thái; các mức báo hạn khác giữ. */}
-          {r.warning && r.status !== 'cancelled' && !(neat && r.days_to_due < 0) ? <FgMaturityCell days={r.days_to_due} tone={r.warning.tone} label={r.warning.label} /> : null}
+          {/* "Gọn gàng": ẩn mọi chip báo hạn trong cột này (quá hạn lẫn còn N ngày) — ngày hạn đã đủ,
+              còn quá hạn hay không thì cột Trạng thái nói rồi. */}
+          {!neat && r.warning && r.status !== 'cancelled' ? <FgMaturityCell days={r.days_to_due} tone={r.warning.tone} label={r.warning.label} /> : null}
         </span>
       ),
     },
