@@ -228,7 +228,15 @@ export function BankAccountsScreen(): ReactNode {
                           canEdit(r) ? (
                             <span onClick={(e) => e.stopPropagation()}>
                               <Link to={`/ngan-hang/taikhoan/${r._id}/sua`}>
-                                <FgButton size="small">Sửa</FgButton>
+                                {/* "Gọn gàng": nút Sửa thành button text (ghost = antd type=text, KHÔNG phải
+                                    variant="text" của Fg — cái đó ra type=link, xanh như hyperlink), bỏ viền + padding. */}
+                                <FgButton
+                                  size="small"
+                                  variant={neat ? 'ghost' : 'secondary'}
+                                  style={neat ? { padding: 0, height: 'auto', minWidth: 0, boxShadow: 'none' } : undefined}
+                                >
+                                  Sửa
+                                </FgButton>
                               </Link>
                             </span>
                           ) : null,

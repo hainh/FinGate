@@ -720,20 +720,28 @@ body {
  *
  * Bật từ checkbox trên header. Chỉ đổi cỡ chữ + khoảng cách ô; phần nội dung thừa
  * (số tiền dạng ngắn, dòng giờ, chip phụ) do chính cell renderer bỏ ra.
- * `!important` vì antd 6 bơm token padding/font-size của `size` bằng CSS-in-JS
- * (style động, vào sau styles.css) — không đè được bằng specificity thông thường.
+ *
+ * `!important` là BẮT BUỘC, không phải thói quen:
+ * - antd 6 bơm token padding/font-size của `size` bằng CSS-in-JS vào SAU styles.css;
+ * - FgText / chip / antd Tag đặt font-size NGAY TRÊN element (inline style) — cỡ chữ
+ *   khai báo trên ô bảng không xuống tới con, nên phải chọn thẳng từng phần tử con.
+ *   Rule `!important` của stylesheet thắng inline style thường (inline không !important).
+ * line-height cũng phải đè theo: inline của FgText ~20-24px, giữ nguyên thì chữ 11px
+ * vẫn chiếm hết chiều cao dòng cũ và ô không hề gọn.
  */
 
 .fg-table-neat .ant-table,
-.fg-table-neat .ant-table-cell {
+.fg-table-neat .ant-table-cell,
+.fg-table-neat .ant-table-cell * {
   font-size: 11px !important;
+  line-height: 1.35 !important;
 }
 
 .fg-table-neat .ant-table-cell {
   padding: 2px 2px !important;
 }
 
-/* chip quá nhỏ ở 11px nên giữ caption; nhưng bỏ gap để ô sát nhau */
+/* chip: 11px + line-height ngắn hơn chiều cao cũ 18px → bo lại cho vừa chữ */
 .fg-table-neat .fg-chip {
   gap: 3px;
   padding: 0 5px;
@@ -741,10 +749,10 @@ body {
 
 /* bản mobile (dạng thẻ): cùng tinh thần 11px + padding 2px */
 .fg-mcards-neat,
-.fg-mcards-neat .fg-mcard-row,
-.fg-mcards-neat .fg-mcard-value,
-.fg-mcards-neat .fg-mcard-head-main {
-  font-size: 11px;
+.fg-mcards-neat .fg-mcard-row *,
+.fg-mcards-neat .fg-mcard-head-main *,
+.fg-mcards-neat .fg-mcard-value * {
+  font-size: 11px !important;
 }
 
 .fg-mcards-neat .fg-mcard {
