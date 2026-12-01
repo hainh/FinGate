@@ -349,7 +349,7 @@ export const documentListQuery = z.object({
   amount_max: z.string().regex(/^\d+$/).optional(),
   overdue_only: z.enum(['true', 'false']).optional(),
   missing_evidence: z.enum(['true', 'false']).optional(),
-  q: z.string().max(200).optional().describe('Tìm theo mã, tiêu đề, tên đối tác (và STK/MST), tên tag'),
+  q: z.string().max(200).optional().describe('Tìm theo mã, tiêu đề, NỘI DUNG (purpose), tên đối tác (và STK/MST), tên tag'),
   /** [v2] lọc theo đối tác (ID). */
   partner_id: objectId.optional(),
   /** [v2] lọc theo tag: phiếu có ÍT NHẤT MỘT trong các tag — tách bằng dấu phẩy hoặc lặp tham số `tag_ids`. */
@@ -358,7 +358,7 @@ export const documentListQuery = z.object({
     .string()
     .max(60)
     .default('-waiting')
-    .describe('<trường> tăng dần, -<trường> giảm dần; trường: waiting | code | title | status | amount | planned_date | created_at'),
+    .describe('<trường> tăng dần, -<trường> giảm dần; trường: waiting | code | title | purpose | status | amount | planned_date | created_at'),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /**
    * Trang (đánh số từ 1) — FgPagination (docs/03_screens.md, docs/02_design_system.md §7.21: 20/50/100).
@@ -670,7 +670,7 @@ export const documentDetail = z.object({
   can: z.record(z.string(), z.boolean()),
 });
 
-/** Dòng trả về cho FgTable — projection, không chứa purpose/history/attachments (§8.7). */
+/** Dòng trả về cho FgTable — projection, không chứa history/attachments (§8.7); có `purpose` cho cột "Nội dung". */
 export const documentRow = z.object({
   _id: objectId,
   code: z.string(),
@@ -682,6 +682,8 @@ export const documentRow = z.object({
   department_name: z.string().nullable().optional(),
   created_by_name: z.string(),
   title: z.string(),
+  /** Nội dung phiếu — cột "Nội dung" trên danh sách ưu tiên hiển thị trường này. */
+  purpose: z.string().optional(),
   status: statusKey,
   overdue: z.boolean().default(false),
   waiting_days: z.number().int().default(0),

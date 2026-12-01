@@ -42,7 +42,7 @@ const STATUS_OPTIONS = [
 ];
 
 /** Cột sắp xếp được trên máy chủ (khoá cột = tên trường `sort` của API). */
-const SORTABLE_COLUMNS = ['code', 'title', 'status', 'amount', 'waiting', 'planned_date', 'created_at'] as const;
+const SORTABLE_COLUMNS = ['code', 'title', 'purpose', 'status', 'amount', 'waiting', 'planned_date', 'created_at'] as const;
 const DEFAULT_SORT = '-waiting';
 const PROCESSED_DEFAULT_SORT = '-created_at';
 
@@ -136,12 +136,8 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
                 <Link to={deepLink(r)} className="fg-link" style={{ fontWeight: 500 }}>
                   {r.code}
                 </Link>
-                {!neat || caption ? (
-                  <>
-                    <br />
-                    <FgText style="caption" color="muted">{caption}</FgText>
-                  </>
-                ) : null}
+                {/* "Gọn gàng": caption (chỉ còn ⚡ duyệt-before) nối cùng dòng, không <br> */}
+                {caption ? (neat ? <> · <FgText style="caption" color="muted">{caption}</FgText></> : <><br /><FgText style="caption" color="muted">{caption}</FgText></>) : null}
               </div>
             );
           },
@@ -153,24 +149,29 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
           render: (_v: unknown, r: QueueRow) => <FgText style="bodyS">{r.company_code || r.company_name || '—'}</FgText>,
         },
         {
+          // "Nội dung" = NỘI DUNG PHIẾU (`purpose`, câu 3 của 7); phiếu cũ/thiếu → fallback `title`.
+          // Sắp xếp theo đúng thứ tự hiển thị: `sort=purpose` (trường `title` vẫn dùng được cho API cũ).
           title: 'Nội dung',
-          dataIndex: 'title',
-          key: 'title',
+          dataIndex: 'purpose',
+          key: 'purpose',
           ellipsis: true,
-          render: (_v: unknown, r: QueueRow) => (
-            <div>
-              <FgText style="bodyS">{r.title}</FgText>
-              {/* công ty đã chuyển sang cột "Công ty" — dòng caption chỉ còn cảnh báo chứng từ */}
-              {r.missing_evidence_count ? (
-                <>
-                  <br />
-                  <FgText style="caption" color="muted">
-                    <span style={{ color: 'var(--fg-status-attention-text)' }}>⚠ thiếu {r.missing_evidence_count} chứng từ</span>
-                  </FgText>
-                </>
-              ) : null}
-            </div>
-          ),
+          render: (_v: unknown, r: QueueRow) => {
+            const text = r.purpose || r.title;
+            const warn = r.missing_evidence_count ? `⚠ thiếu ${r.missing_evidence_count} chứng từ` : '';
+            const warnLine = warn ? (
+              <FgText style="caption" color="muted">
+                <span style={{ color: 'var(--fg-status-attention-text)' }}>{warn}</span>
+              </FgText>
+            ) : null;
+            return (
+              <div title={text}>
+                <FgText style="bodyS">{text}</FgText>
+                {/* công ty đã chuyển sang cột "Công ty" — phần còn lại chỉ còn cảnh báo chứng từ.
+                    "Gọn gàng": cảnh báo nối cùng dòng (không còn <br>) để ô đúng một dòng. */}
+                {warnLine ? (neat ? <> · {warnLine}</> : <><br />{warnLine}</>) : null}
+              </div>
+            );
+          },
         },
         {
           title: 'Đối tác',

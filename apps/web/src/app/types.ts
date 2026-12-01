@@ -211,6 +211,8 @@ export interface QueueRow {
   department_name: string | null;
   created_by_name: string;
   title: string;
+  /** Nội dung phiếu — cột "Nội dung" ưu tiên hiển thị, fallback `title`. */
+  purpose?: string;
   status: string;
   status_label: string;
   overdue: boolean;

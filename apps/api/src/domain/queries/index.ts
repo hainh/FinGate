@@ -124,6 +124,8 @@ export interface QueueRow {
   department_name: string | null;
   created_by_name: string;
   title: string;
+  /** Nội dung phiếu (`purpose`) — cột "Nội dung" ưu tiên hiển thị trường này, fallback `title`. */
+  purpose: string;
   status: string;
   status_label: string;
   overdue: boolean;
@@ -206,6 +208,7 @@ const LIST_PROJECTION = {
   created_by: 1,
   status: 1,
   title: 1,
+  purpose: 1,
   category_id: 1,
   payee: 1,
   partner_id: 1,
@@ -424,8 +427,8 @@ export function queueFilter(input: QueueQuery): Record<string, unknown> {
   if (input.tagIds && input.tagIds.length) filter.tag_ids = { $in: input.tagIds };
   if (input.q) {
     const rx = { $regex: escapeRegex(input.q), $options: 'i' };
-    // tìm theo mã/tiêu đề; tên đối tác và tên tag đi qua ID khớp (không tìm text `payee.*` nhập tự do nữa)
-    const or: Record<string, unknown>[] = [{ code: rx }, { title: rx }];
+    // tìm theo mã / tiêu đề / NỘI DUNG (cột "Nội dung" hiển thị `purpose`); tên đối tác và tên tag đi qua ID khớp
+    const or: Record<string, unknown>[] = [{ code: rx }, { title: rx }, { purpose: rx }];
     if (input.qPartnerIds && input.qPartnerIds.length) or.push({ partner_id: { $in: input.qPartnerIds } });
     if (input.qTagIds && input.qTagIds.length) or.push({ tag_ids: { $in: input.qTagIds } });
     filter.$or = or;
@@ -457,11 +460,12 @@ export function escapeRegex(s: string): string {
 }
 
 /** Cột bảng sắp xếp được trên máy chủ (`sort=<trường>` tăng dần, `sort=-<trường>` giảm dần). */
-export const QUEUE_SORT_FIELDS = ['code', 'title', 'status', 'amount', 'planned_date', 'created_at', 'waiting'] as const;
+export const QUEUE_SORT_FIELDS = ['code', 'title', 'purpose', 'status', 'amount', 'planned_date', 'created_at', 'waiting'] as const;
 
 const QUEUE_SORT_PATHS: Record<string, string> = {
   code: 'code',
   title: 'title',
+  purpose: 'purpose',
   status: 'status',
   amount: 'amount.minor',
   planned_date: 'planned_date',
@@ -488,8 +492,9 @@ export async function queryQueue(input: QueueQuery): Promise<{ items: QueueRow[]
   let find = Models.Document.find(f as never)
     .select(LIST_PROJECTION as never)
     .sort({ ...sortForQueue(input.sort), _id: 1 });
-  // tiêu đề tiếng Việt: so sánh theo bảng chữ cái (có dấu); chỉ bật khi sắp theo tiêu đề để các truy vấn khác vẫn dùng index
-  if (parseSort(input.sort, QUEUE_SORT_FIELDS)?.field === 'title') find = find.collation({ locale: 'vi' });
+  // tiêu đề / nội dung tiếng Việt: so sánh theo bảng chữ cái (có dấu); chỉ bật khi sắp theo chữ để các truy vấn khác vẫn dùng index
+  const sortField = parseSort(input.sort, QUEUE_SORT_FIELDS)?.field;
+  if (sortField === 'title' || sortField === 'purpose') find = find.collation({ locale: 'vi' });
   const [rows, total] = await Promise.all([find.skip(skip).limit(input.limit).lean(), Models.Document.countDocuments(f as never)]);
   const items = await decorateRows(rows as unknown as Record<string, unknown>[]);
   return { items, total };
@@ -564,6 +569,7 @@ async function decorateRows(rows: Record<string, unknown>[]): Promise<QueueRow[]
       department_name: r.department_id ? (depname.get(String(r.department_id)) ?? null) : null,
       created_by_name: uname.get(String(r.created_by ?? '')) ?? '—',
       title: String(r.title ?? ''),
+      purpose: String(r.purpose ?? ''),
       status,
       status_label: statusLabel(status),
       overdue: Boolean(r.overdue) || (!!sla && sla < new Date() && DECISION_STATUSES.includes(status as never)),

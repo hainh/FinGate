@@ -176,17 +176,18 @@ describe('queueFilter — đối tác & tag (v2)', () => {
   it('ô tìm kiếm cộng thêm đối tác khớp tên/STK và tag khớp tên (qua ID đã nạp)', () => {
     const f = queueFilter(base({ q: 'BIDV', qPartnerIds: [P], qTagIds: [T1] }));
     const or = f.$or as Record<string, unknown>[];
-    expect(or).toHaveLength(4);
+    expect(or).toHaveLength(5);
     expect(or).toContainEqual({ partner_id: { $in: [P] } });
     expect(or).toContainEqual({ tag_ids: { $in: [T1] } });
-    // mã/tiêu đề vẫn là điều kiện text trực tiếp (không còn tìm text `payee.*` nhập tự do)
+    // mã/tiêu đề/NỘI DUNG vẫn là điều kiện text trực tiếp (không còn tìm text `payee.*` nhập tự do)
     expect(or).toContainEqual({ title: { $regex: 'BIDV', $options: 'i' } });
+    expect(or).toContainEqual({ purpose: { $regex: 'BIDV', $options: 'i' } });
     expect(or.some((c) => 'payee.name' in c)).toBe(false);
   });
 
-  it('tìm kiếm không khớp đối tác/tag thì chỉ còn mã và tiêu đề', () => {
+  it('tìm kiếm không khớp đối tác/tag thì còn mã, tiêu đề và nội dung', () => {
     const f = queueFilter(base({ q: 'PC-1', qPartnerIds: [], qTagIds: [] }));
-    expect(f.$or as Record<string, unknown>[]).toHaveLength(2);
+    expect(f.$or as Record<string, unknown>[]).toHaveLength(3);
   });
 });
 

@@ -749,6 +749,66 @@ body {
   padding: 0 5px;
 }
 
+/* --- MỘT DÒNG cho mọi ô: chữ thừa cắt bằng "…" -----------------------
+ *
+ * `table-layout: fixed` là BẮT BUỘC, không tùy chọn: ở layout auto, text `nowrap` có
+ * min-content = nguyên chiều dài chuỗi, và min-content THẮNG `max-width: 300px` của
+ * `.fg-table .ant-table-cell` → cột giãn ra theo cả chuỗi, không bao giờ ra dấu "…"
+ * (đã đo: ô Đối tác 398px = đúng bề rộng chuỗi). Fixed layout chia bề rộng theo hàng
+ * tiêu đề (bảng đã `width: 100%`), mỗi ô bị kẹp trong cột của nó → ellipsis hiện thật.
+ *
+ * Kẹp chỉ áp ô BODY (`ant-table-tbody`): tiêu đề vẫn cần chỗ cho mũi tên sắp xếp.
+ * `<br>` thắng `white-space: nowrap` nên phải tắt hẳn — dòng phụ (caption, cảnh báo)
+ * trôi về cùng một dòng với dòng chính.
+ */
+.fg-table-neat table {
+  /* FgTable truyền `tableLayout="auto"` → inline style trên <table>: phải !important mới thắng */
+  table-layout: fixed !important;
+}
+
+.fg-table-neat .ant-table-tbody .ant-table-cell,
+.fg-table-neat .ant-table-tbody .ant-table-cell * {
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+}
+
+/* ô<td> là block container của text trần (đối tác/số tiền…): chính nó cắt "…" */
+.fg-table-neat .ant-table-tbody .ant-table-cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* wrapper dựng CỘT trong ô (partners "Đối tác + mã", FgMoneyStack/FgDateTime, admin audit…)
+   là nguồn dòng thứ hai phổ biến nhất: ép về MỘT HÀNG. Con của nó thành flex item —
+   `min-width: 0` + ellipsis để item nào dài quá thì tự cắt "...", không đẩy ô nở.
+   `overflow/text-overflow` trên chính wrapper: ô có content là text trần (td tự cắt)
+   hay một khối (div cắt) thì cũng ra dấu "…". */
+.fg-table-neat .ant-table-tbody .ant-table-cell > div,
+.fg-table-neat .ant-table-tbody .ant-table-cell > span {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 4px;
+  vertical-align: top;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fg-table-neat .ant-table-tbody .ant-table-cell > div > *,
+.fg-table-neat .ant-table-tbody .ant-table-cell > span > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fg-table-neat .ant-table-tbody .ant-table-cell br {
+  display: none;
+}
+
 /* bản mobile (dạng thẻ): cùng tinh thần 11px + padding 2px */
 .fg-mcards-neat,
 .fg-mcards-neat .fg-mcard-row *,
@@ -774,6 +834,63 @@ body {
 .fg-mcards-neat .fg-mcard-expand {
   margin-top: 2px;
   padding-top: 2px;
+}
+
+/* bản card "Gọn gàng": cùng quy tắc một dòng + "…" như bảng (xem .fg-table-neat ở trên).
+   nhãn cột không co (`flex: 0 0 auto`), phần giá trị mang hết chỗ còn lại và cắt dấu. */
+.fg-mcards-neat .fg-mcard-row,
+.fg-mcards-neat .fg-mcard-value,
+.fg-mcards-neat .fg-mcard-head-main,
+.fg-mcards-neat .fg-mcard-value *,
+.fg-mcards-neat .fg-mcard-head-main * {
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+}
+
+.fg-mcards-neat .fg-mcard-row {
+  gap: var(--fg-space-2);
+}
+
+.fg-mcards-neat .fg-mcard-value,
+.fg-mcards-neat .fg-mcard-head-main {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fg-mcards-neat .fg-mcard-value {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* wrapper dựng cột trong giá trị (như bảng): dồn về MỘT HÀNG, item dài tự cắt "…" */
+.fg-mcards-neat .fg-mcard-value > div,
+.fg-mcards-neat .fg-mcard-value > span,
+.fg-mcards-neat .fg-mcard-head-main > div,
+.fg-mcards-neat .fg-mcard-head-main > span {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.fg-mcards-neat .fg-mcard-value > div > *,
+.fg-mcards-neat .fg-mcard-value > span > *,
+.fg-mcards-neat .fg-mcard-head-main > div > *,
+.fg-mcards-neat .fg-mcard-head-main > span > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fg-mcards-neat .fg-mcard-row br,
+.fg-mcards-neat .fg-mcard-value br,
+.fg-mcards-neat .fg-mcard-head-main br {
+  display: none;
 }
 
 /* ---------------- ô tick vùng chạm lớn (FgCheckbox, DS §5.4) ---------------- */
