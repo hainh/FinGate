@@ -113,7 +113,7 @@ function FgFetchIndicator(): ReactNode {
 
 export function FgAppShell({ children }: { children: ReactNode }): ReactNode {
   const { me, can, logout, scope, setScope } = useAuth();
-  const { theme, setTheme, resolved, density, setDensity, alwaysCards, setAlwaysCards, neat, setNeat } = useUi();
+  const { theme, setTheme, density, setDensity, alwaysCards, setAlwaysCards, neat, setNeat } = useUi();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
@@ -343,13 +343,6 @@ export function FgAppShell({ children }: { children: ReactNode }): ReactNode {
             </Badge>
           </Link>
 
-          <FgButton
-            variant="ghost"
-            aria-label={resolved === 'dark' ? 'Chuyển nền sáng' : 'Chuyển nền tối'}
-            onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
-          >
-            {resolved === 'dark' ? '☀' : '☾'}
-          </FgButton>
           <Dropdown
             menu={{
               items: [

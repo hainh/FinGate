@@ -21,7 +21,7 @@ const base = {
 };
 
 const componentsLight: ThemeConfig['components'] = {
-  Table: { headerBg: '#F2F4F7', rowHoverBg: '#F7F8FA', cellPaddingBlock: 12, cellFontSize: 14, borderColor: '#EAECF0', borderRadius: 0, borderRadiusLG: 0, borderRadiusSM: 0, borderRadiusXS: 0 },
+  Table: { headerBg: '#60a0ff', bodySortBg: 'inherit', headerSortActiveBg: '#60a0ff', headerSortHoverBg: '#60a0ff', rowHoverBg: '#F7F8FA', cellPaddingBlock: 12, cellFontSize: 14, borderColor: '#EAECF0', borderRadius: 0, borderRadiusLG: 0, borderRadiusSM: 0, borderRadiusXS: 0 },
   Button: { fontWeight: 500, primaryShadow: 'none', dangerShadow: 'none' },
   Card: { boxShadow: 'none', borderRadiusLG: 12 },
   Tag: { borderRadiusSM: 6 },
@@ -56,11 +56,12 @@ export const fgThemeLight: ThemeConfig = {
   components: componentsLight,
 };
 
+const headerBg = '#16325e';
 export const fgThemeDark: ThemeConfig = {
   algorithm: antdTheme.darkAlgorithm,
   token: {
     ...base,
-    colorPrimary: '#6B80F0',
+    colorPrimary: '#7186ff',
     colorInfo: '#7FC0FF',
     colorSuccess: '#5CCB8A',
     colorWarning: '#FFB877',
@@ -76,7 +77,7 @@ export const fgThemeDark: ThemeConfig = {
   },
   components: {
     ...componentsLight,
-    Table: { ...componentsLight?.Table, headerBg: '#12161C', rowHoverBg: '#1E232B', borderColor: '#222831' },
+    Table: { ...componentsLight?.Table, headerBg: headerBg,headerSortActiveBg: headerBg, headerSortHoverBg: headerBg, rowHoverBg: '#1E232B', borderColor: '#222831' },
     Layout: { headerBg: '#171A1F', bodyBg: '#0E1116', siderBg: '#0B0E12' },
     Card: { colorBgContainer: '#171A1F' },
   },
