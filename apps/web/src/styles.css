@@ -755,12 +755,12 @@ body {
 .fg-table-neat .ant-table,
 .fg-table-neat .ant-table-cell,
 .fg-table-neat .ant-table-cell * {
-  font-size: 11px !important;
+  font-size: 12px !important;
   line-height: 1.2 !important;
 }
 
 .fg-table-neat .ant-table-cell {
-  padding: 2px 2px !important;
+  padding: 3px 4px !important;
 }
 
 /* chip: 11px + line-height ngắn hơn chiều cao cũ 18px → bo lại cho vừa chữ */

@@ -159,6 +159,7 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
           dataIndex: 'purpose',
           key: 'purpose',
           ellipsis: true,
+          minWidth: 30,
           render: (_v: unknown, r: QueueRow) => {
             const text = r.purpose || r.title;
             const warn = r.missing_evidence_count ? `⚠ thiếu ${r.missing_evidence_count} chứng từ` : '';
@@ -181,6 +182,7 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
           title: 'Đối tác',
           key: 'partner',
           ellipsis: true,
+          minWidth: 30,
           render: (_v: unknown, r: QueueRow) => (
             <FgText style="bodyS">
               {r.partner_id ? (
@@ -220,7 +222,7 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
           title: 'Bàn xử lý',
           key: 'waiting',
           width: "8%",
-          minWidth: "140px",
+          minWidth: 100,
           render: (_v: unknown, r: QueueRow) =>
             r.current_owner ? (
               // "Gọn gàng": bỏ vế "· đã chờ N ngày" — bàn xử lý vẫn hiện, chỉ bớt chi tiết phụ.
@@ -237,7 +239,7 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
           key: 'planned_date',
           align: 'right',
           width: "4%",
-          minWidth: "110px",
+          minWidth: 90,
           render: (v: string, r: QueueRow) => {
             const late = isDeadlinePast(v) && !['paid', 'cancelled', 'rejected'].includes(r.status);
             return (
@@ -261,7 +263,7 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
                 key: 'created_at',
                 align: 'right',
                 width: "4%",
-                minWidth: "110px",
+                minWidth: 90,
                 render: (v: string | null | undefined) => <FgDateTime value={v} />,
               },
             ]
