@@ -228,7 +228,7 @@ export const directionOf = (kind: string): DecisionDirection =>
 function SumSection({ tone, title, children }: { tone: string; title: string; children: ReactNode }): ReactNode {
   const t = toneStyle(tone);
   return (
-    <section className="fg-sum-section" style={{ borderInlineStartColor: t.borderColor as string }}>
+    <section className="fg-sum-section" style={{ borderInlineStartColor: t.color as string }}>
       <div className="fg-sum-title" style={{ color: t.color }}>
         {title}
       </div>
