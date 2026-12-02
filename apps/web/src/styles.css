@@ -716,6 +716,26 @@ body {
   overflow-wrap: break-word;
 }
 
+/* ---------------- bảng vuông góc (radius 0) ----------------
+ * Bản thân bảng đã vuông qua token `Table` (theme.ts).
+ * Card BỌC bảng cũng phải vuông, nếu không góc bo của card lộ ra quanh bảng:
+ * chỉ card nào chứa bảng (.fg-table desktop) hoặc danh sách card mobile
+ * (.fg-mcards — FgTable ≤1023px) mới vuông; card KPI / form giữ radius.
+ * `.ant-card-head`: antd bo riêng 2 góc đầu card → phải đè theo.
+ */
+.fg-card:has(.fg-table),
+.fg-card:has(.fg-mcards),
+.ant-card:has(.fg-table),
+.ant-card:has(.fg-mcards) {
+  border-radius: 0;
+}
+
+.ant-card:has(.fg-table) > .ant-card-head,
+.ant-card:has(.fg-mcards) > .ant-card-head {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
 /* ---------------- "Gọn gàng" (ui.neat) — bảng cô đọng hết mức ----------------
  *
  * Bật từ checkbox trên header. Chỉ đổi cỡ chữ + khoảng cách ô; phần nội dung thừa

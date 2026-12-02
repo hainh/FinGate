@@ -21,7 +21,7 @@ const base = {
 };
 
 const componentsLight: ThemeConfig['components'] = {
-  Table: { headerBg: '#F2F4F7', rowHoverBg: '#F7F8FA', cellPaddingBlock: 12, cellFontSize: 14, borderColor: '#EAECF0' },
+  Table: { headerBg: '#F2F4F7', rowHoverBg: '#F7F8FA', cellPaddingBlock: 12, cellFontSize: 14, borderColor: '#EAECF0', borderRadius: 0, borderRadiusLG: 0, borderRadiusSM: 0, borderRadiusXS: 0 },
   Button: { fontWeight: 500, primaryShadow: 'none', dangerShadow: 'none' },
   Card: { boxShadow: 'none', borderRadiusLG: 12 },
   Tag: { borderRadiusSM: 6 },
