@@ -250,23 +250,27 @@ export function BankAccountHistoryScreen(): ReactNode {
                     dataIndex: 'at',
                     key: 'at',
                     align: 'right',
+                    width: 80,
                     render: (v: string | null) => <FgDateTime value={v} seconds />,
                   },
                   {
                     title: 'Loại',
                     key: 'dir',
+                    width: 50,
                     render: (_v, r) => <FgTag tone={r.direction_tone}>{r.direction_label}</FgTag>,
                   },
                   {
                     title: 'Số dư đầu',
                     key: 'opening',
                     align: 'right',
+                    width: 110,
                     render: (_v, r) => <FgMoney value={r.opening} mode="full" missingLabel="—" />,
                   },
                   {
                     title: 'Số tiền',
                     key: 'amount',
                     align: 'right',
+                    width: 130,
                     render: (_v, r) => (
                       <span style={{ color: r.direction === 'in' ? 'var(--fg-status-success-text)' : 'var(--fg-status-danger-text)', fontWeight: 600 }}>
                         {r.direction === 'in' ? '+' : '−'}
@@ -278,6 +282,7 @@ export function BankAccountHistoryScreen(): ReactNode {
                     title: 'Số dư cuối',
                     key: 'closing',
                     align: 'right',
+                    width: 110,
                     render: (_v, r) => <FgMoney value={r.closing} mode="full" missingLabel="—" />,
                   },
                   {
@@ -303,6 +308,7 @@ export function BankAccountHistoryScreen(): ReactNode {
                   {
                     title: 'Chi tiết',
                     key: 'doc',
+                    width: 120,
                     render: (_v, r) =>
                       r.document ? (
                         <Link to={r.document.href}>
