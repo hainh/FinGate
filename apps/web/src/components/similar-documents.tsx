@@ -91,7 +91,7 @@ export function SimilarDocumentsCard({
               <div
                 key={r._id}
                 role="listitem"
-                style={{ display: 'grid', gap: 2, paddingBlock: 'var(--fg-space-2)', borderTop: '1px solid var(--fg-border-subtle)' }}
+                style={{ display: 'grid', gap: 2, paddingBlock: 'var(--fg-space-2)', borderTop: '1px solid var(--fg-border-subtle)', minWidth: 0, overflowWrap: 'anywhere' }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--fg-space-2)', minWidth: 0 }}>
                   <Link className="fg-link" to={voucherHref(r.kind, r._id)} style={{ fontWeight: 500 }}>
@@ -102,7 +102,10 @@ export function SimilarDocumentsCard({
                     <FgMoney value={moneyFromWire(r.amount)} mode="compact" />
                   </span>
                 </div>
-                <FgText style="caption" color="muted" ellipsis>
+                {/* Nội dung dòng này là thông tin ĐỂ ĐỌC (phải thấy đủ để đối chiếu trùng),
+                    không cắt ellipsis — để nó tự xuống dòng trong thẻ. `minWidth: 0` +
+                    `overflowWrap` ở listitem trên chặn text dài đẩy vỡ layout card (horizontal scroll). */}
+                <FgText style="caption" color="muted">
                   {r.title} — {r.partner_name ?? '—'} — Hạn {ddmmyyyy(r.planned_date)} — tạo bởi {r.created_by_name}
                 </FgText>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
