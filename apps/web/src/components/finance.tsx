@@ -376,7 +376,7 @@ export function FgDecisionPack({
 export function OwnerLine({ owner, roleLabel, waitingDays }: { owner: string | null; roleLabel: string | null; waitingDays: number }): ReactNode {
   return (
     <span className="fg-row-waiting">
-      {owner ? `Ở bàn ${owner}` : roleLabel ? `Ở bàn: ${roleLabel}` : ''}
+      {owner ? owner : roleLabel ? roleLabel : ''}
       {waitingDays > 0 ? ` · đã chờ ${waitingDays} ngày` : ''}
     </span>
   );

@@ -145,6 +145,8 @@ function debtColumns(neat: boolean): TableColumnsType<DebtRow> {
     {
       title: 'Đối tác',
       key: 'partner',
+      width: "30%",
+      minWidth: 220,
       render: (_v, r: DebtRow) => (
         <div>
           <div>{partnerNameOf(r)}</div>

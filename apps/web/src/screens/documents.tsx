@@ -127,6 +127,8 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
           title: 'Mã / loại',
           dataIndex: 'code',
           key: 'code',
+          width: "8%",
+          minWidth: "120px",
           render: (_v: unknown, r: QueueRow) => {
             // "Gọn gàng": bỏ dòng "loại phiếu" (kind_label); dòng ⚡ duyệt-before là thông tin riêng, giữ khi còn nó.
             const hint = r.fast_tracked_by ? `⚡ Đã duyệt trước bởi ${r.fast_tracked_by}` : '';
@@ -145,6 +147,8 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
         {
           title: 'Công ty',
           key: 'company',
+          width: "4%",
+          minWidth: "70px",
           // hiển thị theo MÃ công ty (CTA, …) — gọn, phân biệt được giữa các công ty
           render: (_v: unknown, r: QueueRow) => <FgText style="bodyS">{r.company_code || r.company_name || '—'}</FgText>,
         },
@@ -199,18 +203,24 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
           dataIndex: 'amount',
           key: 'amount',
           align: 'right',
+          width: "8%",
+          minWidth: "110px",
           render: (_v: unknown, r: QueueRow) => <FgMoneyStack value={moneyFromWire(r.amount)} emphasis />,
         },
         {
           title: 'Trạng thái',
           dataIndex: 'status',
           key: 'status',
+          width: "4%",
+          minWidth: "110px",
           // "Gọn gàng": chip "! Quá hạn" là tín hiệu phụ, trạng thái + hạn ngày đã nói lên việc đó.
           render: (_v: unknown, r: QueueRow) => <FgStatusChip status={r.status} overdue={!neat && r.overdue} waitingDays={r.waiting_days} />,
         },
         {
           title: 'Bàn xử lý',
           key: 'waiting',
+          width: "8%",
+          minWidth: "140px",
           render: (_v: unknown, r: QueueRow) =>
             r.current_owner ? (
               // "Gọn gàng": bỏ vế "· đã chờ N ngày" — bàn xử lý vẫn hiện, chỉ bớt chi tiết phụ.
@@ -226,6 +236,8 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
           dataIndex: 'planned_date',
           key: 'planned_date',
           align: 'right',
+          width: "4%",
+          minWidth: "110px",
           render: (v: string, r: QueueRow) => {
             const late = isDeadlinePast(v) && !['paid', 'cancelled', 'rejected'].includes(r.status);
             return (
@@ -248,6 +260,8 @@ export function useDocColumns(showCreatedAt = false): TableColumnsType<QueueRow>
                 dataIndex: 'created_at',
                 key: 'created_at',
                 align: 'right',
+                width: "4%",
+                minWidth: "110px",
                 render: (v: string | null | undefined) => <FgDateTime value={v} />,
               },
             ]

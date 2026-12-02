@@ -149,7 +149,13 @@ function loanColumns(neat: boolean): TableColumnsType<LoanRow> {
           bankNameOf(r)
         ),
     },
-    { title: 'Công ty', dataIndex: 'company_name', key: 'co' },
+    { 
+      title: 'Công ty',
+      dataIndex: 'company_name',
+      key: 'co',
+      width: "20%",
+      minWidth: 220
+    },
     {
       title: 'Số tiền vay',
       dataIndex: 'principal',

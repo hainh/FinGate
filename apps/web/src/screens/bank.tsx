@@ -150,6 +150,8 @@ export function BankAccountsScreen(): ReactNode {
                       {
                         title: 'Tài khoản',
                         key: 'tk',
+                        width: '30%',
+                        minWidth: 420,
                         render: (_v, r) => (
                           <div>
                             <FgText strong>{r.label}</FgText>
