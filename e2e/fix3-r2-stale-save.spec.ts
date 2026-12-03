@@ -78,7 +78,7 @@ async function createExistingLoanReceipt(page: Page, bank: { _id: string; name: 
   await page.goto('/thu/moi');
   await expect(page.getByRole('button', { name: 'Lưu nháp', exact: true })).toBeVisible({ timeout: 30_000 });
   await fieldOf(page, /^Nội dung \/ mục đích/).locator('textarea').fill(uniq('Gắn có sẵn fix'));
-  await pickPartner(page, /^Bên nộp tiền/, bank.name);
+  await pickPartner(page, /^Đối tác nộp tiền/, bank.name);
   await fillAmount(page, amount);
   await pickSelect(page, /^Tài khoản đích/, null, /Cty A/);
   await borrowCheckbox(page).check();

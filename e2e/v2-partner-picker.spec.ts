@@ -111,9 +111,9 @@ const test = baseTest.extend<{ as: (role: Role) => Promise<Page> }>({
 
 /* ============================== nhãn ô chọn theo màn ============================== */
 
-const PAY_PICKER = 'Bên nhận tiền';
+const PAY_PICKER = 'Đối tác nhận tiền';
 const LENDER_PICKER = 'Ngân hàng cho vay';
-const REC_PICKER = 'Bên nộp tiền';
+const REC_PICKER = 'Đối tác nộp tiền';
 const DEBT_PICKER = 'Khách hàng / Nhà cung cấp';
 const LOAN_PICKER = 'Ngân hàng cho vay';
 const RECUR_PICKER = 'Bên nhận';

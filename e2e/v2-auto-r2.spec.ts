@@ -122,7 +122,7 @@ async function openNewReceipt(page: Page): Promise<void> {
 /** Điền các ô chung của phiếu thu (nội dung, bên nộp tiền, số tiền, tài khoản đích). */
 async function fillReceiptBase(page: Page, o: { purpose: string; partner: string; amount: string }): Promise<void> {
   await fieldOf(page, /^Nội dung \/ mục đích/).locator('textarea').fill(o.purpose);
-  await pickPartnerPatient(page, /^Bên nộp tiền/, o.partner);
+  await pickPartnerPatient(page, /^Đối tác nộp tiền/, o.partner);
   await fillAmount(page, o.amount);
   await pickSelect(page, /^Tài khoản đích/, null, /Cty A/);
 }
@@ -268,15 +268,15 @@ test('R2-02 form phiếu thu: đi vay chỉ chọn được Ngân hàng; đối 
   await openNewReceipt(page);
   // chờ tải xong thông tin đối tác đã chọn (form kiểm loại đối tác theo dữ liệu đã tải)
   const partnerLoaded = page.waitForResponse((r) => r.url().includes(`/partners/${customer._id}`) && r.request().method() === 'GET', { timeout: 20_000 });
-  await pickPartnerPatient(page, /^Bên nộp tiền/, customer.name);
+  await pickPartnerPatient(page, /^Đối tác nộp tiền/, customer.name);
   await partnerLoaded;
   await borrowCheckbox(page).check();
 
   await expect(page.getByText('bên nộp tiền phải là Ngân hàng', { exact: false })).toBeVisible({ timeout: 10_000 });
-  await expectPartnerCleared(page, /^Bên nộp tiền/);
+  await expectPartnerCleared(page, /^Đối tác nộp tiền/);
 
   // danh sách chỉ có Ngân hàng: tìm đúng tên khách hàng ⇒ không có kết quả
-  const field = fieldOf(page, /^Bên nộp tiền/);
+  const field = fieldOf(page, /^Đối tác nộp tiền/);
   await field.locator('.ant-select').first().click();
   await field.locator('input[role="combobox"]').first().fill(customer.name);
   await expect(page.locator('.ant-select-dropdown:visible')).toContainText('Không có đối tác phù hợp', { timeout: 15_000 });
@@ -298,7 +298,7 @@ test('R2-03 form phiếu thu: báo lỗi khi đi vay thiếu đối tác, hoặc
   await expect(page).toHaveURL(/\/thu\/moi/);
 
   // (b) chọn bên nộp tiền là ngân hàng, chế độ "Gắn khoản vay đã có" nhưng chưa chọn khoản ⇒ lỗi, không lưu
-  await pickPartnerPatient(page, /^Bên nộp tiền/, bank.name);
+  await pickPartnerPatient(page, /^Đối tác nộp tiền/, bank.name);
   await pickLoanMode(page, 'Gắn khoản vay đã có');
   await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
   await expect(page.locator('[role="alert"]').filter({ hasText: /^Chọn khoản vay đã có$/ }).first()).toBeVisible({ timeout: 10_000 });
@@ -1870,7 +1870,7 @@ test('R2-45 sửa phiếu "Gắn khoản vay đã có" sang ngân hàng khác v�
 
   // đổi bên nộp tiền sang ngân hàng B (form xoá khoản A đã chọn) rồi chọn khoản của B — lưu MỘT lần
   await openReceiptEdit(page, docId, '50.000.000');
-  await pickPartnerPatient(page, /^Bên nộp tiền/, bankB.name);
+  await pickPartnerPatient(page, /^Đối tác nộp tiền/, bankB.name);
   await pickSelect(page, /^Khoản vay có sẵn/, loanB.code);
   const saveResponse = page.waitForResponse(
     (r) => r.request().method() === 'PATCH' && /\/api\/v1\/documents\/[0-9a-f]{24}$/.test(new URL(r.url()).pathname),
@@ -1906,7 +1906,7 @@ test('R2-46 đường thay thế của R2-45: "Gắn khoản vay đã có" → "
 
   // lần 2: đổi sang ngân hàng B, chọn "Gắn khoản vay đã có" với khoản của B ⇒ lưu được
   await openReceiptEdit(page, docId, '50.000.000');
-  await pickPartnerPatient(page, /^Bên nộp tiền/, bankB.name);
+  await pickPartnerPatient(page, /^Đối tác nộp tiền/, bankB.name);
   await pickLoanMode(page, 'Gắn khoản vay đã có');
   await pickSelect(page, /^Khoản vay có sẵn/, loanB.code);
   await saveEdit(page);

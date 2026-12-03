@@ -354,7 +354,7 @@ export function DocumentFormScreen({ kind }: { kind: PageKind }): ReactNode {
   // "Công ty trong tập đoàn" chỉ là bên nhận của phiếu chi (chuyển nội bộ suy từ đối tác)
   const partnerAllowed: PartnerType[] = isBorrow || kind === 'rollover' ? ['bank'] : partnerTypesFor(kind === 'income' ? ['bank', 'customer', 'supplier', 'other'] : null);
   const partnerDefault: PartnerType = isBorrow || kind === 'rollover' ? 'bank' : kind === 'income' ? 'customer' : 'supplier';
-  const partnerLabel = kind === 'income' ? 'Bên nộp tiền' : kind === 'spend' ? 'Bên nhận tiền' : 'Ngân hàng';
+  const partnerLabel = kind === 'income' ? 'Đối tác nộp tiền' : kind === 'spend' ? 'Đối tác nhận tiền' : 'Ngân hàng';
   const partnerRequired = kind === 'spend' || kind === 'income';
 
   // §6.1 — danh mục, ngân sách, công nợ, hợp đồng: chỉ phiếu thu/chi (đảo hạn & chuyển nội bộ không dùng).
@@ -731,7 +731,7 @@ export function DocumentFormScreen({ kind }: { kind: PageKind }): ReactNode {
       ) : null}
       <div className="fg-form-grid">
         <FgCard>
-          <div style={{ display: 'grid', gap: 'var(--fg-space-4)', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))' }}>
+          <div className="fg-form-fields">
             <div style={{ gridColumn: '1/-1' }}>
               <FgField label="Nội dung / mục đích *" error={errors.purpose ?? (f.purpose && f.purpose.length < 3 ? 'Tối thiểu 3 ký tự' : null)}>
                 <FgTextarea value={f.purpose} onChange={(e) => set('purpose', e.target.value)} placeholder="VD: Thanh toán đợt 2 hợp đồng 45/2026 theo biên bản nghiệm thu" disabled={!canEdit} />
@@ -741,7 +741,7 @@ export function DocumentFormScreen({ kind }: { kind: PageKind }): ReactNode {
               <FgInput value={f.title} onChange={(e) => set('title', e.target.value)} disabled={!canEdit} />
             </FgField>
             {hasPartnerField ? (
-              <div style={{ gridColumn: 'span 1' }}>
+              <div className="fg-span-2">
                 <PartnerPicker
                   label={partnerLabel}
                   required={partnerRequired}

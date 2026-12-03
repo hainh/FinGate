@@ -476,7 +476,7 @@ export async function uiCreateVoucher(
   await expect(page.getByRole('button', { name: 'Lưu nháp', exact: true })).toBeVisible({ timeout: 20_000 });
   await fieldOf(page, 'Tiêu đề').locator('input').fill(o.title);
   await fieldOf(page, 'Nội dung / mục đích').locator('textarea').fill(o.purpose);
-  await pickPartner(page, fieldOf(page, o.kind === 'spend' ? 'Bên nhận tiền' : 'Bên nộp tiền'), o.partnerName);
+  await pickPartner(page, fieldOf(page, o.kind === 'spend' ? 'Đối tác nhận tiền' : 'Đối tác nộp tiền'), o.partnerName);
   await page.getByLabel('Số tiền', { exact: true }).first().fill(String(o.amount));
   const deadline = fieldOf(page, 'Hạn thanh toán').locator('input').first();
   await deadline.click();

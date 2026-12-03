@@ -8,7 +8,7 @@
 import { test, expect, uniq } from './fixtures';
 import { CTA, ROUTES, apiCreatePartner, apiOptions, openForm, optionNamed, searchPicker, uniqDigits } from './helpers-picker';
 
-const PAY_PICKER = 'Bên nhận tiền';
+const PAY_PICKER = 'Đối tác nhận tiền';
 
 test.describe('Tìm STK / MST bỏ qua phân cách (§5.2, §5.1)', () => {
   test('API: /partners/options và /partners tìm được đối tác khi gõ STK / MST không phân cách, đúng cách ghi, hoặc đoạn số', async ({ as }) => {

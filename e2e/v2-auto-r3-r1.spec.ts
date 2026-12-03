@@ -368,7 +368,7 @@ test('UI · KTV lập phiếu chi "Vay ngân hàng để chi" và gửi duyệt 
 
   await openNewSpend(page);
 
-  await pickSelect(page, fieldOf(page, 'Bên nhận tiền'), supplierName, supplierName);
+  await pickSelect(page, fieldOf(page, 'Đối tác nhận tiền'), supplierName, supplierName);
   await fieldOf(page, 'Nội dung / mục đích').locator('textarea').fill(purpose);
   await fieldOf(page, 'Số tiền *').locator('input').fill('6000000');
   await fieldOf(page, 'Số tiền *').locator('input').press('Tab');
@@ -1029,7 +1029,7 @@ test('UI · KTV lập phiếu chi "Nhận: tài khoản nội bộ" tới TK c�
   const purpose = uniq('Chuyển nội bộ UI');
 
   await openNewSpend(page);
-  await pickSelect(page, fieldOf(page, 'Bên nhận tiền'), supplierName, supplierName);
+  await pickSelect(page, fieldOf(page, 'Đối tác nhận tiền'), supplierName, supplierName);
   await fieldOf(page, 'Nội dung / mục đích').locator('textarea').fill(purpose);
   await fieldOf(page, 'Số tiền *').locator('input').fill('1500000');
   await fieldOf(page, 'Số tiền *').locator('input').press('Tab');
@@ -1067,7 +1067,7 @@ test('UI · phiếu chi "Nhận: tài khoản nội bộ" lập, gửi duyệt v
   const purpose = uniq('Chuyển nội bộ E2E UI');
 
   await openNewSpend(page);
-  await pickSelect(page, fieldOf(page, 'Bên nhận tiền'), supplierName, supplierName);
+  await pickSelect(page, fieldOf(page, 'Đối tác nhận tiền'), supplierName, supplierName);
   await fieldOf(page, 'Nội dung / mục đích').locator('textarea').fill(purpose);
   await fieldOf(page, 'Số tiền *').locator('input').fill('1500000');
   await fieldOf(page, 'Số tiền *').locator('input').press('Tab');
@@ -1751,7 +1751,7 @@ test('UI · "Nhận: tài khoản nội bộ" đã chọn công ty nhận nhưng
   const supplierName = uniq('NCC nội bộ thiếu TK');
   await createPartner(w.staff, w.CTA, 'supplier', supplierName);
   await openNewSpend(page);
-  await pickSelect(page, fieldOf(page, 'Bên nhận tiền'), supplierName, supplierName);
+  await pickSelect(page, fieldOf(page, 'Đối tác nhận tiền'), supplierName, supplierName);
   await fieldOf(page, 'Nội dung / mục đích').locator('textarea').fill(uniq('Chuyển nội bộ thiếu TK UI'));
   await fieldOf(page, 'Số tiền *').locator('input').fill('1500000');
   await fieldOf(page, 'Số tiền *').locator('input').press('Tab');

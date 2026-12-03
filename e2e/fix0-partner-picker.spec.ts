@@ -8,7 +8,7 @@
 import { test, expect, uniq } from './fixtures';
 import { ROUTES, dropdown, expectPopupClosed, openForm, partnerPopup, popFooter, popName, searchPicker, sideCreateButton } from './helpers-picker';
 
-const PAY_PICKER = 'Bên nhận tiền';
+const PAY_PICKER = 'Đối tác nhận tiền';
 
 test('gõ tên rồi Tab tới "+ Tạo đối tác" cạnh ô, Enter: Tên vẫn là chữ đang gõ (§5.2)', async ({ as }) => {
   const page = await as('staff');

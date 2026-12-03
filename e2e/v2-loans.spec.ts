@@ -451,7 +451,7 @@ test.describe('v2 · Nợ ngân hàng & đáo hạn', () => {
     await expect(staff.getByRole('button', { name: 'Lưu nháp', exact: true })).toBeVisible({ timeout: 20_000 });
     await fieldOf(staff, 'Tiêu đề').locator('input').fill(uniq('Thu vay lai E2E'));
     await fieldOf(staff, 'Nội dung / mục đích').locator('textarea').fill('E2E: phiếu thu đi vay, kiểm tra lãi suất');
-    await pickPartner(staff, fieldOf(staff, 'Bên nộp tiền'), bank.name);
+    await pickPartner(staff, fieldOf(staff, 'Đối tác nộp tiền'), bank.name);
     await staff.getByLabel('Số tiền', { exact: true }).first().fill('25000000');
     const deadline = fieldOf(staff, 'Hạn thanh toán').locator('input').first();
     await deadline.click();
@@ -496,7 +496,7 @@ test.describe('v2 · Nợ ngân hàng & đáo hạn', () => {
     await expect(staff.getByRole('button', { name: 'Lưu nháp', exact: true })).toBeVisible({ timeout: 20_000 });
     await fieldOf(staff, 'Tiêu đề').locator('input').fill(uniq('Chi vay de chi lai E2E'));
     await fieldOf(staff, 'Nội dung / mục đích').locator('textarea').fill('E2E: chi bằng vốn vay ngân hàng, kiểm tra lãi suất');
-    await pickPartner(staff, fieldOf(staff, 'Bên nhận tiền'), supplier.name);
+    await pickPartner(staff, fieldOf(staff, 'Đối tác nhận tiền'), supplier.name);
     await staff.getByLabel('Số tiền', { exact: true }).first().fill('4000000');
     const deadline = fieldOf(staff, 'Hạn thanh toán').locator('input').first();
     await deadline.click();
@@ -1626,7 +1626,7 @@ test.describe('v2 · Nợ ngân hàng & đáo hạn', () => {
     await expect(staff.getByRole('button', { name: 'Lưu nháp', exact: true })).toBeVisible({ timeout: 20_000 });
     await fieldOf(staff, 'Tiêu đề').locator('input').fill(uniq('Thu lai 4 so E2E'));
     await fieldOf(staff, 'Nội dung / mục đích').locator('textarea').fill('E2E: phiếu thu đi vay, kiểm tra lãi suất 4 chữ số');
-    await pickPartner(staff, fieldOf(staff, 'Bên nộp tiền'), bank.name);
+    await pickPartner(staff, fieldOf(staff, 'Đối tác nộp tiền'), bank.name);
     await staff.getByLabel('Số tiền', { exact: true }).first().fill('5000000');
     const receiptDeadline = fieldOf(staff, 'Hạn thanh toán').locator('input').first();
     await receiptDeadline.click();
@@ -1651,7 +1651,7 @@ test.describe('v2 · Nợ ngân hàng & đáo hạn', () => {
     await expect(staff.getByRole('button', { name: 'Lưu nháp', exact: true })).toBeVisible({ timeout: 20_000 });
     await fieldOf(staff, 'Tiêu đề').locator('input').fill(uniq('Chi vay lai 4 so E2E'));
     await fieldOf(staff, 'Nội dung / mục đích').locator('textarea').fill('E2E: chi bằng vốn vay, kiểm tra lãi suất 4 chữ số');
-    await pickPartner(staff, fieldOf(staff, 'Bên nhận tiền'), supplier.name);
+    await pickPartner(staff, fieldOf(staff, 'Đối tác nhận tiền'), supplier.name);
     await staff.getByLabel('Số tiền', { exact: true }).first().fill('4000000');
     const spendDeadline = fieldOf(staff, 'Hạn thanh toán').locator('input').first();
     await spendDeadline.click();

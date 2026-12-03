@@ -343,6 +343,28 @@ body {
   min-width: 0;
 }
 
+/* lưới ô nhập trong form tạo phiếu: số cột tự co theo bề rộng */
+.fg-form-fields {
+  display: grid;
+  gap: var(--fg-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+/* ô rộng 2 cột (vd. ô đối tác của phiếu thu/chi) */
+.fg-span-2 {
+  grid-column: span 2;
+}
+
+/* màn hẹp: lưới còn 1 cột ⇒ ô 2 cột chiếm trọn hàng, không tràn */
+@media (max-width: 560px) {
+  .fg-form-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fg-span-2 {
+    grid-column: 1 / -1;
+  }
+}
+
 /* cột phụ (Trạng thái / Nộp) bám theo khi cuộn form; trên màn hẹp xếp dọc nên không sticky */
 .fg-form-side {
   position: sticky;
