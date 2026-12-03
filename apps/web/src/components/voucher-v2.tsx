@@ -505,13 +505,13 @@ export function LinksTab({ doc }: { doc: DocumentDetail }): ReactNode {
     {
       title: 'Đối ứng',
       key: 'counterpart',
+      width: 220,
       render: (_v: unknown, l: DocLink) => {
         const cp = l.counterpart;
         if (!cp.visible) {
           return <FgText style="caption" color="muted">Ngoài phạm vi công ty của bạn</FgText>;
         }
         const href = counterpartHref(cp);
-        const st = counterpartStatus(cp);
         return (
           <div>
             {href ? (
@@ -521,7 +521,21 @@ export function LinksTab({ doc }: { doc: DocumentDetail }): ReactNode {
             ) : (
               <FgText style="bodyS">{LINK_OBJECT_TYPE_LABEL[cp.type]} {cp.code ?? ''}</FgText>
             )}
-            <br />
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Đối tác',
+      key: 'partner',
+      render: (_v: unknown, l: DocLink) => {
+        const cp = l.counterpart;
+        if (!cp.visible) {
+          return <FgText style="caption" color="muted">Ngoài phạm vi công ty của bạn</FgText>;
+        }
+        const st = counterpartStatus(cp);
+        return (
+          <div>
             <FgText style="caption" color="muted">
               {cp.partner_id && cp.partner_name ? (
                 <Link to={`/doi-tac/${cp.partner_id}`} className="fg-link">
@@ -542,6 +556,7 @@ export function LinksTab({ doc }: { doc: DocumentDetail }): ReactNode {
       title: 'Số tiền phân bổ',
       key: 'amount',
       align: 'right',
+      width: 120,
       render: (_v: unknown, l: DocLink) => (
         <div>
           <FgMoney value={l.amount_minor ? money(l.amount_minor) : null} mode="full" />
@@ -558,6 +573,7 @@ export function LinksTab({ doc }: { doc: DocumentDetail }): ReactNode {
     {
       title: 'Trạng thái',
       key: 'status',
+      width: 120,
       render: (_v: unknown, l: DocLink) => (
         <div>
           <FgToneChip tone={l.status === 'active' ? 'success' : 'neutral'}>{LINK_STATUS_LABEL[l.status]}</FgToneChip>
@@ -574,7 +590,7 @@ export function LinksTab({ doc }: { doc: DocumentDetail }): ReactNode {
     {
       title: '',
       key: 'act',
-      width: 90,
+      width: 50,
       render: (_v: unknown, l: DocLink) =>
         doc.can.link && l.status === 'active' ? (
           <FgButton size="small" variant="ghost" onClick={() => setRemoving(l)}>
