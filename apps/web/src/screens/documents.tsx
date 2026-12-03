@@ -2,7 +2,7 @@
  * Khung "List + FilterBar + Table" (screens §21) dùng cho:
  * APPR-01 Chờ tôi duyệt (/queue) · APPR-02 · APPR-03 · CHI-01/04/07 · THU-01/04.
  *
- * URL là state của danh sách: /chi?status=pending.gd&q=ABC&sort=-waiting — deep-link từ notification
+ * URL là state của danh sách: /chi?status=pending.gd&q=ABC&sort=-created_at — deep-link từ notification
  * mở đúng hồ sơ và QUAY LẠI vẫn giữ bộ lọc (?from=). Bộ lọc v2: `partner_id` (đối tác) và `tag_ids`
  * (CSV, phiếu có ÍT NHẤT MỘT tag) — với danh sách phiếu và hàng chờ (`source === 'documents' | 'queue'`).
  * Bulk bar hiển thị TỔNG TIỀN tính qua shared `sum()` (BigInt minor units, không Number()).
@@ -45,7 +45,9 @@ const STATUS_OPTIONS = [
 /** Cột sắp xếp được trên máy chủ (khoá cột = tên trường `sort` của API). */
 const SORTABLE_COLUMNS = ['code', 'title', 'purpose', 'status', 'amount', 'waiting', 'planned_date', 'created_at'] as const;
 const DEFAULT_SORT = '-waiting';
-const PROCESSED_DEFAULT_SORT = '-created_at';
+/** Mới tạo nhất lên đầu — mặc định của danh sách phiếu Thu/Chi (THU-01/04, CHI-01/04/07) và màn "Tôi đã duyệt". */
+const NEWEST_FIRST_SORT = '-created_at';
+const PROCESSED_DEFAULT_SORT = NEWEST_FIRST_SORT;
 
 /** Dạng thẻ (di động) không có tiêu đề cột để bấm → giữ ô chọn sắp xếp. */
 const SORTS = [
@@ -333,6 +335,11 @@ export interface DocListConfig {
   /** thêm cột "Ngày tạo" (màn Thu / Chi). */
   showCreatedAt?: boolean;
   /**
+   * Thứ tự mặc định khi URL/`fixed` không chọn cột nào. Mặc định `'-waiting'` (chờ lâu nhất);
+   * danh sách phiếu Thu/Chi dùng `NEWEST_FIRST_SORT` = phiếu mới tạo nhất lên đầu.
+   */
+  defaultSort?: string;
+  /**
    * Chế độ swimlane: nhóm hồ sơ theo trạng thái thành các khối, khối đầu hiển thị trên
    * cùng (vd màn Chi: "Đã duyệt — chờ chi" lên đầu cho kế toán). Bỏ lọc trạng thái.
    * MỖI KHỐI là một bảng ĐỘC LẬP — sắp xếp theo cột riêng, phân trang riêng (bằng hoặc
@@ -369,15 +376,18 @@ function SwimlaneBlock({
   lane,
   filters,
   columns,
+  defaultSort,
   onStatus,
 }: {
   lane: Swimlane;
   filters: DocListFilters;
   columns: TableColumnsType<QueueRow>;
+  /** Thứ tự mặc định của màn (mũi tên trên tiêu đề cột + giá trị khi người dùng bỏ sắp xếp). */
+  defaultSort: string;
   onStatus: (key: string, st: { loading: boolean; total: number }) => void;
 }): ReactNode {
   const navigate = useNavigate();
-  const [sort, setSort] = useState<string>(DEFAULT_SORT);
+  const [sort, setSort] = useState<string>(defaultSort);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const query = useDocuments({ ...filters, status: lane.statuses, sort, page, limit: pageSize });
@@ -399,7 +409,7 @@ function SwimlaneBlock({
     if (page > 1 && query.data && rows.length === 0 && total > 0) setPage(1);
   }, [query.data, rows.length, total, page]);
 
-  const cols = useMemo(() => withServerSort(columns, SORTABLE_COLUMNS, sort, DEFAULT_SORT), [columns, sort]);
+  const cols = useMemo(() => withServerSort(columns, SORTABLE_COLUMNS, sort, defaultSort), [columns, sort, defaultSort]);
 
   if (query.isPending) {
     return (
@@ -430,7 +440,7 @@ function SwimlaneBlock({
           rowKey="_id"
           columns={cols}
           dataSource={rows}
-          onChange={onSortChange((v) => setSort(v || DEFAULT_SORT))}
+          onChange={onSortChange((v) => setSort(v || defaultSort))}
           onRow={(r) => ({
             onClick: (e) => {
               // ô tick vùng chạm lớn là <label>: bấm ô ≠ mở hồ sơ
@@ -472,11 +482,13 @@ function SwimlaneBoard({
   lanes,
   filters,
   columns,
+  defaultSort,
   emptyState,
 }: {
   lanes: Swimlane[];
   filters: DocListFilters;
   columns: TableColumnsType<QueueRow>;
+  defaultSort: string;
   emptyState: ReactNode;
 }): ReactNode {
   const [laneStatus, setLaneStatus] = useState<Record<string, { loading: boolean; total: number }>>({});
@@ -491,7 +503,7 @@ function SwimlaneBoard({
   return (
     <>
       {lanes.map((lane) => (
-        <SwimlaneBlock key={lane.key} lane={lane} filters={filters} columns={columns} onStatus={onStatus} />
+        <SwimlaneBlock key={lane.key} lane={lane} filters={filters} columns={columns} defaultSort={defaultSort} onStatus={onStatus} />
       ))}
       {allEmpty ? emptyState : null}
     </>
@@ -506,6 +518,7 @@ export function DocListScreen({
   createHref,
   createLabel,
   showCreatedAt = false,
+  defaultSort,
   swimlanes,
   approvalTabs = false,
 }: DocListConfig): ReactNode {
@@ -567,6 +580,12 @@ export function DocListScreen({
   // "Chờ đến lượt tôi duyệt" (ô "Phạm vi hồ sơ" của màn danh sách) = mine=to_approve + awaiting=later.
   const untilMyTurn = source === 'documents' && get('mine') === 'waiting_turn';
 
+  /**
+   * Thứ tự mặc định của cả màn: `processed` luôn theo ngày tạo mới nhất; còn lại dùng `defaultSort`
+   * của màn (Thu/Chi = mới tạo trước) rồi mới tới `-waiting` của khung chung.
+   */
+  const screenDefaultSort = source === 'processed' ? PROCESSED_DEFAULT_SORT : (defaultSort ?? DEFAULT_SORT);
+
   const filters: DocListFilters = useMemo(
     () => ({
       ...fixed,
@@ -575,7 +594,7 @@ export function DocListScreen({
       status: swimlanes ? undefined : get('status') || (fixed.status as DocListFilters['status']) || undefined,
       mine: untilMyTurn ? 'to_approve' : (get('mine') as DocListFilters['mine']) || fixed.mine,
       awaiting: untilMyTurn ? 'later' : undefined,
-      sort: get('sort') || fixed.sort || DEFAULT_SORT,
+      sort: get('sort') || fixed.sort || screenDefaultSort,
       overdue_only: fixed.overdue_only,
       partner_id: partnerParam || undefined,
       tag_ids: tagIds.length ? tagIds : undefined,
@@ -583,7 +602,7 @@ export function DocListScreen({
       page,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [qDebounced, get('status'), get('mine'), get('sort'), fixed, swimlanes, partnerParam, tagIds, pageSize, page, untilMyTurn],
+    [qDebounced, get('status'), get('mine'), get('sort'), fixed, swimlanes, partnerParam, tagIds, pageSize, page, untilMyTurn, screenDefaultSort],
   );
 
   // Hàng chờ nhận đủ bộ lọc của server (q, đối tác, tag, tab) — APPR-01 bỏ ô lọc trạng thái (2 tab chia sẵn).
@@ -594,11 +613,11 @@ export function DocListScreen({
       q: qDebounced || undefined,
       partner_id: partnerParam || undefined,
       tag_ids: tagIds.length ? tagIds : undefined,
-      sort: get('sort') || DEFAULT_SORT,
+      sort: get('sort') || screenDefaultSort,
       ...(approvalTabs ? { awaiting: activeTab } : { status: get('status') || undefined }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [qDebounced, get('status'), partnerParam, tagIds, pageSize, page, get('sort'), approvalTabs, activeTab],
+    [qDebounced, get('status'), partnerParam, tagIds, pageSize, page, get('sort'), approvalTabs, activeTab, screenDefaultSort],
   );
   const queue = useQueue(queueFilters, source === 'queue');
   // Badge tab "Chờ tôi duyệt" = số phiếu đến lượt tôi duyệt (cùng endpoint /queue, cùng bộ lọc phạm vi).
@@ -613,11 +632,10 @@ export function DocListScreen({
   const anyFilter = Boolean(qDebounced || get('status') || get('mine') || partnerParam || tagIds.length);
   const baseColumns = useDocColumns(showCreatedAt);
   // Tiêu đề cột chỉ hiển thị mũi tên; thứ tự do máy chủ trả theo `?sort=` (bảng phân trang — sắp trên trang là sai)
-  const defaultSort = source === 'processed' ? PROCESSED_DEFAULT_SORT : DEFAULT_SORT;
   const columns = useMemo(
-    () => withServerSort(baseColumns, SORTABLE_COLUMNS, get('sort'), defaultSort),
+    () => withServerSort(baseColumns, SORTABLE_COLUMNS, get('sort'), screenDefaultSort),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [baseColumns, params, defaultSort],
+    [baseColumns, params, screenDefaultSort],
   );
   const isCardView = useIsCardView();
   // Duyệt hàng loạt chỉ dành cho người có quyền duyệt; kế toán thực thi không chọn bulk.
@@ -696,7 +714,7 @@ export function DocListScreen({
         ) : null}
         {/* swimlane: mỗi bảng tự sort trên tiêu đề cột của nó — ô chọn sort chung vô nghĩa */}
         {isCardView && !swimlanes ? (
-          <FgSelect ariaLabel="Sắp xếp" options={SORTS} value={get('sort') || defaultSort} onChange={(v) => setFilter('sort', v ?? '')} style={{ width: 180 }} />
+          <FgSelect ariaLabel="Sắp xếp" options={SORTS} value={get('sort') || screenDefaultSort} onChange={(v) => setFilter('sort', v ?? '')} style={{ width: 180 }} />
         ) : null}
         <FgSearchInput value={qText} onChange={setQText} />
         {anyFilter ? (
@@ -712,6 +730,7 @@ export function DocListScreen({
           lanes={swimlanes}
           filters={filters}
           columns={baseColumns}
+          defaultSort={screenDefaultSort}
           emptyState={
             anyFilter ? (
               <div className="fg-card">
@@ -973,7 +992,7 @@ export function ChangesRequestedScreen(): ReactNode {
   return <DocListScreen title="Hồ sơ cần bổ sung" source="documents" fixed={{ status: 'changes_requested' }} />;
 }
 
-/** CHI-01 — danh sách chi (swimlane: đã duyệt chờ chi lên đầu cho kế toán). */
+/** CHI-01 — danh sách chi (swimlane: đã duyệt chờ chi lên đầu cho kế toán), phiếu mới tạo nhất lên trước. */
 export function SpendListScreen(): ReactNode {
   return (
     <DocListScreen
@@ -983,6 +1002,7 @@ export function SpendListScreen(): ReactNode {
       createHref="/chi/moi"
       createLabel="+ Đề nghị chi"
       showCreatedAt
+      defaultSort={NEWEST_FIRST_SORT}
       swimlanes={SPEND_LANES}
     />
   );
@@ -996,16 +1016,25 @@ export function SpendPendingScreen(): ReactNode {
       source="documents"
       fixed={{ kind: 'spend', status: PENDING_APPROVAL_STATUSES }}
       showCreatedAt
+      defaultSort={NEWEST_FIRST_SORT}
     />
   );
 }
 
 /** CHI-07 — đã thanh toán. */
 export function SpendPaidScreen(): ReactNode {
-  return <DocListScreen title="Chi đã thanh toán" source="documents" fixed={{ kind: 'spend', status: 'paid' }} showCreatedAt />;
+  return (
+    <DocListScreen
+      title="Chi đã thanh toán"
+      source="documents"
+      fixed={{ kind: 'spend', status: 'paid' }}
+      showCreatedAt
+      defaultSort={NEWEST_FIRST_SORT}
+    />
+  );
 }
 
-/** THU-01 — danh sách thu (swimlane: đã duyệt chờ thu lên đầu cho kế toán thực hiện). */
+/** THU-01 — danh sách thu (swimlane: đã duyệt chờ thu lên đầu cho kế toán thực hiện), phiếu mới tạo nhất lên trước. */
 export function IncomeListScreen(): ReactNode {
   return (
     <DocListScreen
@@ -1015,6 +1044,7 @@ export function IncomeListScreen(): ReactNode {
       createHref="/thu/moi"
       createLabel="+ Khoản thu"
       showCreatedAt
+      defaultSort={NEWEST_FIRST_SORT}
       swimlanes={INCOME_LANES}
     />
   );
@@ -1028,6 +1058,7 @@ export function IncomeOverdueScreen(): ReactNode {
       source="documents"
       fixed={{ kind: 'income', overdue_only: 'true' }}
       showCreatedAt
+      defaultSort={NEWEST_FIRST_SORT}
     />
   );
 }
