@@ -1712,6 +1712,22 @@ Mục tiêu: giúp người dùng **sớm phát hiện phiếu trùng** khi lậ
 - **Kiểm thử**: `apps/api/src/domain/reports/export-sheet.test.ts` (17 ca): bố cục cột theo số loại tiền, USD/EUR đúng 2 chữ số, `null` không bịa số 0, BigInt/Long/chuỗi minor, chữ số thuần (Số TK) không bị ép thành số, `unit` cho lãi suất, CSV dấu phẩy + BOM, và một ca **ghi file .xlsx thật rồi đọc lại** khẳng định ô tiền là `number` + `numFmt '#,##0'`, header đậm, freeze, `autoFilter` không gồm watermark. `pnpm -F @fingate/api test` 822 pass, `pnpm -r typecheck` + lint xanh.
 - **Chưa xử lý / lưu ý**: preset *Vay ngân hàng*, *Đáo hạn* và *Công nợ phải thu/phải trả* gọi `wire(minor)` mà **bỏ qua trường `currency`** của `bank_debts` / `debt_vouchers` ⇒ mọi ô tiền của ba báo cáo đó mang VND kể cả khi khoản vay/công nợ là USD. Chuẩn hoá phải làm ở tầng đọc của báo cáo (UI và Excel cùng một nguồn số — sửa một phía sẽ lệch số liệu giữa màn hình và file), và tổng cộng theo từng loại tiền thay vì cộng dồn lẫn lộn.
 
+## 33. Tên đối tác "Công ty trong tập đoàn" bị lặp tên công ty hai lần (fix + migration 0009)
+
+**Lỗi**: `internalPartnerName` ghép `Tên công ty · Tên tài khoản`, nhưng ô "Tên tài khoản" ở màn ngân hàng là **Chủ tài khoản** (`bank-account-form.tsx`: nhãn "Chủ tài khoản") — theo quy định ngân hàng VN người dùng nhập đúng tên đầy đủ của công ty (seed `db/seed.ts:51-55` cũng vậy) ⇒ tên đối tác thành "Công ty TNHH Xây dựng Minh Phúc · Công ty TNHH Xây dựng Minh Phúc". Mọi chỗ render tên đều lặp; UI còn nối thêm `company_name` (cột Công ty, meta màn chi tiết, bộ lọc đối tác) nên xuất hiện lần ba.
+
+**Cách sửa**
+
+- **Quy ước tên** (`packages/shared/src/text/index.ts` → `internalPartnerName(company, accountName, bankName)`): chủ TK **trùng** tên công ty (so qua `normalizeNameKey`) ⇒ phần phân biệt rơi xuống **tên ngân hàng / quỹ** ("Công ty Minh Phúc · Vietcombank"); chủ TK có tên riêng ("TK lương") ⇒ giữ `Công ty · TK lương`; không còn gì phân biệt ⇒ chỉ tên công ty. Một hàm duy nhất cho ba nơi: `loadInternalSource` (API, mọi lần tạo/đồng bộ), preview form (`partner-picker.tsx`), migration 0007 (DB mới tạo lại từ đầu).
+- **Chống nối trùng ở UI**: `partnerCompanySuffix` / `partnerLabelOf` (shared) — không nối ` · Công ty` khi tên đối tác đã chứa tên công ty (kể cả bản ghi cũ còn tên ghép trùng); tên công ty ≤ 3 ký tự chỉ bị coi là trùng khi khớp toàn bộ, tránh khớp nhầm. Dùng ở meta màn chi tiết đối tác (giờ còn theo `scope === SCOPE_ALL` như danh sách) và nhãn bộ lọc đối tác trên danh sách phiếu. **Cột "Công ty" trong bảng giữ nguyên** vì đó là công ty **quản lý danh bạ** (`company_id`), khác công ty gốc nằm trong tên (`internal_company_id`).
+- **Migration 0009** (`db/migrations/0009-internal-partner-names.js`) — data fix cho DB cũ, không dùng boot hook (entrypoint `deploy/docker-entrypoint.sh` đã tự chạy `pnpm db:migrate`): duyệt mọi đối tác `type: internal`, tính lại tên từ công ty + TK gốc, ghi `name` + `name_key` khi khác. **Chỉ đổi tên** — không đụng NH/STK/trạng thái (đồng bộ theo gốc vẫn do `syncInternalPartners` khi công ty / TK được sửa). Bỏ qua và báo cáo: đối tác chưa gắn TK gốc (tên gõ tay), TK / công ty gốc đã xoá. Idempotent · CAS trên `name` cũ (sửa đồng thời ⇒ bỏ qua, không ghi đè) · ghi `history` `{ name: { from, to } }` actor `Migration 0009`.
+- Chạy: `pnpm db:migrate`. Xem trước: `pnpm build && pnpm db:migrate:internal-names:dry-run` (script gốc; chạy trực tiếp không có `--dry-run` sẽ bị từ chối — áp dụng thật phải qua runner để ghi bảng trạng thái).
+
+**Kiểm thử**: `packages/shared/test/partner-label.test.ts` (quy tắc tên + hậu số công ty, 9 ca); `db/migrations/0009-internal-partner-names.test.mjs` (10 ca với DB giả lập: plan chỉ đụng internal có nguồn, `name_key` chuẩn hoá, lịch sử, idempotent, dry-run, CAS khi sửa đồng thời, `_id` ObjectId); `apps/api/src/domain/partner/internal.test.ts` (ca tạo qua `ensureInternalPartner` với chủ TK trùng tên công ty).
+
+**Chưa xử lý**: bản sao `payee.name` / `party_name` đã snapshot trên **phiếu cũ** vẫn giữ chuỗi lặp (phiếu có `version` + CAS nên không sửa tràn lan); màn Ngân hàng `bank.tsx:163` nối `company_name · account_name` cũng lặp tương tự nhưng đó là dữ liệu tài khoản, không phải đối tác.
+
+
 
 
 

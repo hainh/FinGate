@@ -17,8 +17,6 @@ import { creationChanges, diffSnapshots, snapshotOf, type PartnerSnapshot } from
 
 const OBJECT_ID_RE = /^[0-9a-f]{24}$/i;
 
-export { internalPartnerName };
-
 /** Nguồn của một đối tác nội bộ. `usable` = TK (ngân hàng hoặc tiền mặt), không phải TK nhóm, đang hoạt động. */
 export interface InternalSource {
   company_id: string;
@@ -193,15 +191,10 @@ export function internalSyncSnapshot(before: PartnerSnapshot, src: InternalSourc
 /**
  * Đồng bộ đối tác nội bộ theo công ty gốc hoặc TK gốc vừa đổi. Ghi lịch sử (không có người thực hiện).
  * TK gốc không còn dùng được ⇒ đối tác chuyển Ngừng giao dịch; không tự bật lại khi TK mở lại.
- * Gọi với `{}` (không công ty, không TK) ⇒ duyệt MỌI đối tác nội bộ — dùng để chỉnh lại tên theo quy ước.
  * Trả về số đối tác đã đổi.
  */
 export async function syncInternalPartners(by: { companyId?: string; accountId?: string }): Promise<number> {
-  const filter = by.accountId
-    ? { type: 'internal', internal_account_id: by.accountId }
-    : by.companyId
-      ? { type: 'internal', internal_company_id: by.companyId }
-      : { type: 'internal' };
+  const filter = by.accountId ? { type: 'internal', internal_account_id: by.accountId } : { type: 'internal', internal_company_id: by.companyId };
   const partners = await Models.Partner.find(filter as never).lean<Array<Record<string, unknown>>>();
   let changed = 0;
   for (const p of partners) {

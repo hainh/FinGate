@@ -11,7 +11,7 @@
     "start": "node --env-file-if-exists=../../.env dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
-    "test": "vitest run --passWithNoTests && node --test ../../db/migrations/0004-v2-data.test.mjs ../../db/migrations/0006-clean-interest-rates.test.mjs ../../db/migrations/0008-income-approval-deputy-director.test.mjs",
+    "test": "vitest run --passWithNoTests && node --test ../../db/migrations/0004-v2-data.test.mjs ../../db/migrations/0006-clean-interest-rates.test.mjs ../../db/migrations/0008-income-approval-deputy-director.test.mjs ../../db/migrations/0009-internal-partner-names.test.mjs",
     "repair:cash-chains": "node scripts/repair-cash-approval-chains.mjs"
   },
   "dependencies": {
