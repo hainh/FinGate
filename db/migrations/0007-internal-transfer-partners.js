@@ -45,9 +45,17 @@ export function nameKeyOf(v) {
   return cleanName(v).toLowerCase();
 }
 
-/** Tên đối tác công ty trong tập đoàn: "Tên công ty · Tên tài khoản" (giống `internalPartnerName` ở apps/api). */
-export function internalPartnerName(companyName, accountName) {
-  return `${companyName} · ${accountName}`;
+/**
+ * Tên đối tác công ty trong tập đoàn: "Công ty · <phần phân biệt TK>" — cùng quy tắc `internalPartnerName`
+ * ở @fingate/shared. "Chủ tài khoản" thường trùng tên công ty (quy định ngân hàng VN) nên phần phân biệt
+ * rơi xuống tên ngân hàng / quỹ, tránh lặp tên công ty hai lần.
+ */
+export function internalPartnerName(companyName, accountName, bankName) {
+  const co = cleanName(companyName);
+  const holder = cleanName(accountName);
+  const bank = cleanName(bankName);
+  const tail = holder && nameKeyOf(holder) !== nameKeyOf(co) ? holder : bank;
+  return tail && nameKeyOf(tail) !== nameKeyOf(co) ? `${co} · ${tail}` : co;
 }
 
 /** Nhãn "Mã công ty - Tên NH/quỹ - STK" trỏ tới công ty trong hệ thống (cùng quy tắc 0004). */
@@ -171,7 +179,7 @@ export async function up(conn) {
         const key = `${idOf(d.company_id)}|${idOf(dest.account_id)}`;
         let partner = internalByKey.get(key);
         if (!partner) {
-          const name = internalPartnerName(companyName.get(idOf(dest.company_id)) ?? '', cleanName(acct.account_name));
+          const name = internalPartnerName(companyName.get(idOf(dest.company_id)) ?? '', acct.account_name, acct.bank_name);
           partner = {
             _id: new OID(),
             company_id: d.company_id,

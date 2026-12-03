@@ -1,12 +1,14 @@
 /**
  * Đối tác loại "Công ty trong tập đoàn" (v2 §5.1, §11.6): mỗi TK (ngân hàng hoặc tiền mặt) là MỘT đối tác riêng.
  * Tên / ngân hàng / STK lấy từ công ty & TK gốc và đồng bộ mỗi khi gốc đổi; không sửa tay.
+ * Tên do `internalPartnerName` (shared) ghép — "Chủ tài khoản" thường trùng tên công ty nên phần phân biệt
+ * rơi xuống tên ngân hàng / quỹ, không để lặp tên công ty hai lần.
  * Công ty gốc có thể là công ty KHÁC trong tập đoàn (chuyển tiền giữa các công ty) hoặc CHÍNH công ty đang lập phiếu
  * (chuyển tiền giữa hai tài khoản của cùng một công ty — TK nhận phải khác TK nguồn, kiểm trên phiếu chi).
  * Đối tác nội bộ là nguồn duy nhất của chuyển nội bộ phiếu chi (xem resolveTransferTarget).
  */
 
-import { ApiError, normalizeNameKey } from '@fingate/shared';
+import { ApiError, internalPartnerName, normalizeNameKey } from '@fingate/shared';
 import { Models } from '../../db/models.ts';
 import { mirrorAudit } from '../audit/index.ts';
 import { nextPartnerCode } from '../numbering/index.ts';
@@ -15,10 +17,7 @@ import { creationChanges, diffSnapshots, snapshotOf, type PartnerSnapshot } from
 
 const OBJECT_ID_RE = /^[0-9a-f]{24}$/i;
 
-/** Tên hiển thị: "Tên công ty · Tên tài khoản" — để phân biệt các TK cùng một công ty. */
-export function internalPartnerName(companyName: string, accountName: string): string {
-  return `${companyName} · ${accountName}`;
-}
+export { internalPartnerName };
 
 /** Nguồn của một đối tác nội bộ. `usable` = TK (ngân hàng hoặc tiền mặt), không phải TK nhóm, đang hoạt động. */
 export interface InternalSource {
@@ -40,7 +39,7 @@ export async function loadInternalSource(accountId: string): Promise<InternalSou
   if (!company) return null;
   return {
     company_id: companyId,
-    name: internalPartnerName(String(company.name ?? ''), String(acct.account_name ?? '')),
+    name: internalPartnerName(String(company.name ?? ''), String(acct.account_name ?? ''), String(acct.bank_name ?? '')),
     bank_name: String(acct.bank_name ?? ''),
     account_number: String(acct.account_number ?? ''),
     usable: !acct.is_group && acct.status === 'active',
@@ -194,10 +193,15 @@ export function internalSyncSnapshot(before: PartnerSnapshot, src: InternalSourc
 /**
  * Đồng bộ đối tác nội bộ theo công ty gốc hoặc TK gốc vừa đổi. Ghi lịch sử (không có người thực hiện).
  * TK gốc không còn dùng được ⇒ đối tác chuyển Ngừng giao dịch; không tự bật lại khi TK mở lại.
+ * Gọi với `{}` (không công ty, không TK) ⇒ duyệt MỌI đối tác nội bộ — dùng để chỉnh lại tên theo quy ước.
  * Trả về số đối tác đã đổi.
  */
 export async function syncInternalPartners(by: { companyId?: string; accountId?: string }): Promise<number> {
-  const filter = by.accountId ? { type: 'internal', internal_account_id: by.accountId } : { type: 'internal', internal_company_id: by.companyId };
+  const filter = by.accountId
+    ? { type: 'internal', internal_account_id: by.accountId }
+    : by.companyId
+      ? { type: 'internal', internal_company_id: by.companyId }
+      : { type: 'internal' };
   const partners = await Models.Partner.find(filter as never).lean<Array<Record<string, unknown>>>();
   let changed = 0;
   for (const p of partners) {

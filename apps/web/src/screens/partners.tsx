@@ -24,6 +24,7 @@ import {
   dateTimeLabel,
   ddmmyyyy,
   docHref,
+  partnerCompanySuffix,
   type PartnerHistoryEntry,
   type PartnerStatus,
   type PartnerType,
@@ -648,7 +649,7 @@ export function PartnerDetailScreen(): ReactNode {
                 meta={
                   <>
                     <span className="fg-num">{d.code}</span> · {PARTNER_TYPE_LABEL[d.type]} · {PARTNER_STATUS_LABEL[d.status]}
-                    {d.company_name ? ` · ${d.company_name}` : ''}
+                    {partnerCompanySuffix(d, scope === SCOPE_ALL)}
                   </>
                 }
                 actions={actions}

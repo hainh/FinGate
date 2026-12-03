@@ -5,6 +5,8 @@
  * không lệch nhau. Viết hoa đầu câu, không TitleCase giữa câu, không dùng `!`.
  */
 
+import { normalizeNameKey } from '../contracts/common.js';
+
 export const UI = {
   app: { name: 'FinGate', tagline: 'Điều hành dòng tiền & phê duyệt tài chính' },
 
@@ -355,4 +357,42 @@ export function countVi(n: number, unit: 'khoản' | 'hồ sơ' | 'ngày' | 'cô
 /** Nhãn bước trong timeline — không hard-code chuỗi ở screen. */
 export function stepLabel(order: number, roleLabel: string): string {
   return `${order} · ${roleLabel}`;
+}
+
+/* ================= đối tác: tên và nhãn hiển thị ================= */
+
+/**
+ * Tên đối tác loại "Công ty trong tập đoàn": `Tên công ty · <phần phân biệt tài khoản>`.
+ *
+ * Ô "Tên tài khoản" trên màn ngân hàng thực chất là **Chủ tài khoản** — theo quy định của ngân hàng VN
+ * người dùng nhập đúng tên đầy đủ của công ty, nên ghép thẳng `công ty · chủ TK` sẽ lặp tên công ty
+ * hai lần ("Công ty X · Công ty X"). Khi phần đuôi trùng tên công ty, lấy tên ngân hàng / quỹ làm
+ * phần phân biệt; nếu vẫn không có gì khác ⇒ chỉ giữ tên công ty.
+ */
+export function internalPartnerName(companyName: string, accountName = '', bankName = ''): string {
+  const co = companyName.trim();
+  const holder = accountName.trim();
+  const bank = bankName.trim();
+  const same = (a: string, b: string): boolean => normalizeNameKey(a) === normalizeNameKey(b);
+  const tail = holder && !same(holder, co) ? holder : bank;
+  return tail && !same(tail, co) ? `${co} · ${tail}` : co;
+}
+
+/**
+ * Hậu số ` · Công ty` để phân biệt danh bạ của nhiều công ty (phạm vi toàn tập đoàn). Trả về chuỗi rỗng
+ * khi tên đối tác đã chứa tên công ty — mọi đối tác "Công ty trong tập đoàn" và cả bản ghi cũ ghép trùng
+ * — để không hiện lặp tên công ty hai lần.
+ */
+export function partnerCompanySuffix(p: { name: string; company_name?: string | null }, showCompany = true): string {
+  const co = showCompany ? (p.company_name ?? '').trim() : '';
+  if (!co) return '';
+  const coKey = normalizeNameKey(co);
+  // tên công ty quá ngắn dễ khớp nhầm trong tên đối tác khác ⇒ chỉ coi là trùng khi đủ đặc trưng
+  if (coKey.length >= 4 && normalizeNameKey(p.name).includes(coKey)) return '';
+  return coKey === normalizeNameKey(p.name) ? '' : ` · ${co}`;
+}
+
+/** Nhãn đối tác `Tên · Công ty` — xem `partnerCompanySuffix` về trường hợp tên đã có tên công ty. */
+export function partnerLabelOf(p: { name: string; company_name?: string | null }, showCompany = true): string {
+  return `${p.name}${partnerCompanySuffix(p, showCompany)}`;
 }

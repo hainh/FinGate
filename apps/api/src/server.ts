@@ -13,6 +13,7 @@ import { applyIndexes } from './db/indexes.ts';
 import { seedIfEmpty } from './db/seed.ts';
 import { bootstrapAdminIfEmpty, ensureGroupCompany } from './db/bootstrap.ts';
 import { ensureAutomationRules } from './domain/automation/engine.ts';
+import { syncInternalPartners } from './domain/partner/internal.ts';
 import './domain/automation/rules/index.ts'; // đăng ký bộ xử lý R1–R6 (trước khi chu kỳ tự động chạy)
 import { startAutomationLoop } from './jobs/index.ts';
 import { startBackupLoop } from './domain/backup/index.ts';
@@ -45,6 +46,16 @@ async function main(): Promise<void> {
   );
   // v2: xử lý hàng sự kiện → quy tắc tự động mỗi vài giây (bỏ qua khi DB chưa lên).
   const stopAutomation = startAutomationLoop(app.log);
+  // Quy ước tên đối tác "công ty trong tập đoàn": bản ghi cũ ghép `công ty · chủ TK` nên bị lặp tên công ty
+  // (chủ TK thường trùng tên công ty). Đối chiếu lại công ty / TK gốc một lần lúc boot — idempotent, tên đã
+  // khớp nguồn thì không ghi gì. Đặt SAU listen để không chậm request đầu tiên.
+  if (dbUp()) {
+    void syncInternalPartners({})
+      .then((n) => {
+        if (n > 0) app.log.info(`[bootstrap] chuẩn hoá tên ${n} đối tác công ty trong tập đoàn`);
+      })
+      .catch((err: unknown) => app.log.error({ err }, 'không đồng bộ được tên đối tác nội bộ'));
+  }
   // ADM-14: sao lưu mỗi 30' trong tiến trình — chỉ khi BACKUP_AUTO=true (bật trên đúng một instance).
   const stopBackup = env.BACKUP_AUTO === 'true' ? startBackupLoop(app.log, { ready: dbUp }) : () => undefined;
   // NOTI-03: đẩy Web Push "phiếu chờ tôi duyệt" (thông báo cả khi app đã đóng). Tự tắt êm nếu

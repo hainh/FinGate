@@ -19,6 +19,7 @@ import {
   PARTNER_TYPE_LABEL,
   PARTNER_TYPES,
   UI,
+  internalPartnerName,
   type PartnerDuplicateCheckBody,
   type PartnerDuplicateWarning,
   type PartnerRef,
@@ -224,7 +225,7 @@ export function PartnerFormModal({
         ? {
             type,
             // tên hiển thị do máy chủ lấy từ TK gốc; gửi kèm để qua kiểm tra độ dài
-            name: `${internalCompanyName} · ${internalAccount?.account_name ?? ''}`,
+            name: internalPartnerName(internalCompanyName, internalAccount?.account_name ?? '', internalAccount?.bank_name ?? ''),
             internal_company_id: internalCompanyId,
             internal_account_id: internalAccountId,
           }

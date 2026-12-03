@@ -27,7 +27,23 @@ vi.mock('../../db/models.ts', () => ({
         db.partners.push(row);
         return row;
       },
-      find: () => ({ toArray: async () => db.partners }),
+      find(filter: Record<string, unknown>) {
+        // khớp lọc đẳng trị kiểu `{ type, internal_account_id }` (đủ cho syncInternalPartners)
+        const rows = (): Record<string, unknown>[] =>
+          db.partners.filter((p) => Object.entries(filter).every(([k, v]) => String(p[k] ?? '') === String(v)));
+        return { toArray: async () => rows(), lean: async () => rows() };
+      },
+      updateOne(filter: Record<string, unknown>, op: Record<string, unknown>) {
+        return {
+          exec: async () => {
+            const row = db.partners.find((p) => String(p._id) === String((filter as { _id?: unknown })._id));
+            if (!row) return;
+            Object.assign(row, ((op as { $set?: Record<string, unknown> }).$set ?? {}) as never);
+            const pushed = (op as { $push?: { history?: unknown } }).$push?.history;
+            row.history = [...((row.history as unknown[] | undefined) ?? []), ...(pushed === undefined ? [] : [pushed])];
+          },
+        };
+      },
     },
     BankAccount: {
       findById(id: string) {
@@ -47,7 +63,7 @@ vi.mock('../../db/models.ts', () => ({
 
 vi.mock('../numbering/index.ts', () => ({ nextPartnerCode: async () => 'DT-2026-00001' }));
 
-import { ensureInternalPartner, internalPartnerLookupFilter, internalPartnerName, internalSourceFilter, internalSyncSnapshot, type InternalSource } from './internal.ts';
+import { ensureInternalPartner, internalPartnerLookupFilter, internalPartnerName, internalSourceFilter, internalSyncSnapshot, syncInternalPartners, type InternalSource } from './internal.ts';
 import { snapshotOf } from './rules.ts';
 
 const before = snapshotOf({ type: 'internal', name: 'Cty A · TK cũ', bank_name: 'VCB', account_number: '111', status: 'active' });
@@ -56,6 +72,21 @@ const usable: InternalSource = { company_id: 'c1', name: 'Cty A · TK VCB 2', ba
 describe('đối tác công ty trong tập đoàn', () => {
   it('tên hiển thị gộp công ty và tài khoản để phân biệt các TK cùng công ty', () => {
     expect(internalPartnerName('Công ty A', 'TK lương')).toBe('Công ty A · TK lương');
+  });
+
+  it('chủ TK trùng tên công ty (quy định ngân hàng VN) ⇒ dùng tên ngân hàng, không lặp tên công ty', () => {
+    expect(internalPartnerName('Công ty TNHH Xây dựng Minh Phúc', 'Công ty TNHH Xây dựng Minh Phúc', 'Vietcombank')).toBe(
+      'Công ty TNHH Xây dựng Minh Phúc · Vietcombank',
+    );
+  });
+
+  it('chủ TK mang tên riêng thì ưu tiên tên TK, kể cả khi có tên ngân hàng', () => {
+    expect(internalPartnerName('Công ty A', 'TK giải ngân dự án', 'BIDV')).toBe('Công ty A · TK giải ngân dự án');
+  });
+
+  it('không có gì phân biệt ⇒ chỉ tên công ty (so khớp bỏ hoa thường và khoảng trắng thừa)', () => {
+    expect(internalPartnerName('Công ty A', 'công  ty A', 'Công ty A')).toBe('Công ty A');
+    expect(internalPartnerName('Công ty A', '', '')).toBe('Công ty A');
   });
 
   it('đồng bộ tên, ngân hàng, STK khi công ty / TK gốc đổi', () => {
@@ -147,6 +178,14 @@ describe('ensureInternalPartner — phiếu phát sinh phải có đối tác "C
     expect((created.history as unknown[]).length, 'có lịch sử như tạo bằng form').toBe(1);
   });
 
+  it('TK có chủ TK trùng tên công ty ⇒ tạo đối tác với tên "Công ty · Ngân hàng", không lặp hai lần', async () => {
+    seedAccount({ account_name: 'Công ty A' });
+
+    await ensureInternalPartner({ ownerCompanyId: OWNER, accountId: ACCT, actor: { user_id: 'u1' }, source: 'R1' });
+
+    expect(db.created[0]).toMatchObject({ name: 'Công ty A · Vietcombank' });
+  });
+
   it('hai phiếu phát sinh cùng một tài khoản đích ⇒ cùng MỘT đối tác (idempotent)', async () => {
     seedAccount();
     const first = await ensureInternalPartner({ ownerCompanyId: OWNER, accountId: ACCT, actor: { user_id: 'u1' }, source: 'R1' });
@@ -214,5 +253,49 @@ describe('ensureInternalPartner — phiếu phát sinh phải có đối tác "C
     expect(out).toEqual({ partner_id: 'raced', created: false, skipped: null });
     Partner.findOne = origFind;
     Partner.create = origCreate;
+  });
+});
+
+describe('syncInternalPartners({}) — chỉnh lại tên bản ghi cũ khi boot', () => {
+  it('duyệt mọi đối tác nội bộ: tên lặp "Công ty A · Công ty A" → "Công ty A · Vietcombank", có lịch sử', async () => {
+    seedAccount({ account_name: 'Công ty A' });
+    db.partners.push({
+      _id: 'p1',
+      company_id: OWNER,
+      type: 'internal',
+      internal_account_id: ACCT,
+      name: 'Công ty A · Công ty A',
+      bank_name: 'Vietcombank',
+      account_number: '0123456789',
+      status: 'active',
+      history: [],
+    });
+
+    expect(await syncInternalPartners({})).toBe(1);
+    expect(db.partners[0]).toMatchObject({ name: 'Công ty A · Vietcombank' });
+    expect((db.partners[0]?.history as unknown[]).length, 'ghi lịch sử như mọi lần đồng bộ').toBe(1);
+  });
+
+  it('idempotent: tên đã khớp nguồn ⇒ không sửa, không thêm lịch sử', async () => {
+    seedAccount({ account_name: 'Công ty A' });
+    db.partners.push({
+      _id: 'p1',
+      company_id: OWNER,
+      type: 'internal',
+      internal_account_id: ACCT,
+      name: 'Công ty A · Vietcombank',
+      bank_name: 'Vietcombank',
+      account_number: '0123456789',
+      status: 'active',
+      history: [],
+    });
+
+    expect(await syncInternalPartners({})).toBe(0);
+    expect((db.partners[0]?.history as unknown[]).length).toBe(0);
+  });
+
+  it('bỏ qua đối tác loại khác (chỉ đụng internal)', async () => {
+    db.partners.push({ _id: 'p2', company_id: OWNER, type: 'customer', name: 'Khách A', status: 'active', history: [] });
+    expect(await syncInternalPartners({})).toBe(0);
   });
 });

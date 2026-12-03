@@ -18,6 +18,7 @@ import {
   isDeadlinePast,
   money,
   moneyFromWire,
+  partnerLabelOf,
   statusLabel,
   sum,
   today,
@@ -294,7 +295,7 @@ function PartnerFilter({ value, onChange }: { value: string; onChange: (id: stri
   const picked = usePartner(value || null);
   const multiCompany = scope === SCOPE_ALL;
   const label = (p: { name: string; company_name?: string | null; status?: string }): string =>
-    `${p.name}${multiCompany && p.company_name ? ` · ${p.company_name}` : ''}${p.status === 'inactive' ? ' (ngừng)' : ''}`;
+    `${partnerLabelOf(p, multiCompany)}${p.status === 'inactive' ? ' (ngừng)' : ''}`;
   const options: { value: string; label: string }[] = (list.data?.items ?? []).map((p) => ({ value: p._id, label: label(p) }));
   // đối tác đang lọc nhưng ngoài kết quả tìm → vẫn hiện nhãn
   if (value && picked.data && !options.some((o) => o.value === value)) options.unshift({ value, label: label(picked.data) });
