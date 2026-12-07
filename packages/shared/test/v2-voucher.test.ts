@@ -156,3 +156,17 @@ describe('phân trang danh sách phiếu (FgPagination: page + limit, không cur
     expect(queueProcessedQuery.parse({ q: 'PC', page: '2', limit: '20' })).toMatchObject({ q: 'PC', page: 2, limit: 20 });
   });
 });
+
+describe('lọc NGÀY TẠO theo tháng (created_month)', () => {
+  it('nhận YYYY-MM hợp lệ, bỏ trống = mọi tháng', () => {
+    expect(documentListQuery.parse({}).created_month).toBeUndefined();
+    expect(documentListQuery.parse({ created_month: '2026-09' }).created_month).toBe('2026-09');
+    expect(documentListQuery.parse({ created_month: '2026-12' }).created_month).toBe('2026-12');
+  });
+
+  it('chặn tháng sai định dạng / tháng không tồn tại', () => {
+    for (const bad of ['2026-13', '2026-00', '2026-9', '09-2026', '2026-09-01', '2026-1', 'abc']) {
+      expect(documentListQuery.safeParse({ created_month: bad }).success, bad).toBe(false);
+    }
+  });
+});

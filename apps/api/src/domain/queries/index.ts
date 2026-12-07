@@ -22,6 +22,7 @@ import {
   maturity,
   maturityLabel,
   money,
+  monthBoundsUtc,
   statusLabel,
   today,
   type CashflowGroup,
@@ -176,6 +177,11 @@ export interface QueueQuery {
   awaiting?: 'turn' | 'later';
   from?: string;
   to?: string;
+  /**
+   * Lọc theo NGÀY TẠO (`created_at`) — một tháng nghiệp vụ `YYYY-MM` (giờ VN). UI danh sách
+   * phiếu chỉ cho chọn 6 tháng gần nhất; bỏ trống = mọi tháng.
+   */
+  createdMonth?: string;
   q?: string;
   /** [v2] lọc theo đối tác (ID). */
   partnerId?: string | null;
@@ -428,6 +434,11 @@ export function queueFilter(input: QueueQuery): Record<string, unknown> {
       ...(input.from ? { $gte: dayStartOf(input.from) } : {}),
       ...(input.to ? { $lte: dayEndOf(input.to) } : {}),
     };
+  }
+  if (input.createdMonth) {
+    // Tháng NGHIỆP VỤ (giờ VN) → khoảng nửa mở trên `created_at` (UTC): 01 00:00 tới 01 tháng sau 00:00.
+    const { gte, lt } = monthBoundsUtc(input.createdMonth);
+    filter.created_at = { $gte: gte, $lt: lt };
   }
   if (input.partnerId) filter.partner_id = input.partnerId;
   if (input.tagIds && input.tagIds.length) filter.tag_ids = { $in: input.tagIds };

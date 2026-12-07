@@ -11,6 +11,7 @@ import {
   money,
   moneyAria,
   moneyInputValue,
+  monthBoundsUtc,
   normalizeViNumber,
   num,
   parseMoneyInput,
@@ -223,5 +224,21 @@ describe('ngày nghiệp vụ Asia/Ho_Chi_Minh (architecture §16)', () => {
 
   it('moneyInputValue hiển thị theo nhóm', () => {
     expect(moneyInputValue(VND('2500000000'))).toBe('2.500.000.000');
+  });
+
+  it('monthBoundsUtc: [01 00:00 VN, 01 tháng sau 00:00 VN) — mốc UTC, kể cả tháng 12', () => {
+    const sep = monthBoundsUtc('2026-09');
+    expect(sep.gte.toISOString()).toBe('2026-08-31T17:00:00.000Z');
+    expect(sep.lt.toISOString()).toBe('2026-09-30T17:00:00.000Z');
+    // 23:30 ngày 30/09 giờ VN vẫn nằm trong tháng 9
+    const lastNight = new Date('2026-09-30T16:30:00Z');
+    expect(lastNight >= sep.gte && lastNight < sep.lt).toBe(true);
+    // 00:10 ngày 01/10 giờ VN đã sang tháng 10
+    expect(new Date('2026-09-30T17:10:00Z') < monthBoundsUtc('2026-10').lt).toBe(true);
+    expect(new Date('2026-09-30T17:10:00Z') < sep.lt).toBe(false);
+
+    const dec = monthBoundsUtc('2026-12');
+    expect(dec.gte.toISOString()).toBe('2026-11-30T17:00:00.000Z');
+    expect(dec.lt.toISOString()).toBe('2026-12-31T17:00:00.000Z');
   });
 });

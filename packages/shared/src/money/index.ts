@@ -497,6 +497,18 @@ export function monthRange(iso: string): { from: string; to: string } {
   return { from, to: last };
 }
 
+/**
+ * Khoảng nửa mở `[gte, lt)` theo UTC của một tháng NGHIỆP VỤ `YYYY-MM` (giờ VN): từ 00:00 ngày 01
+ * tới 00:00 ngày 01 tháng sau. Dùng để lọc các trường `*_at` (lưu UTC) theo tháng người dùng chọn —
+ * KHÔNG so chuỗi trên `vnDate()` vì `created_at` là mốc UTC (§16).
+ */
+export function monthBoundsUtc(month: string): { gte: Date; lt: Date } {
+  const y = Number(month.slice(0, 4));
+  const m = Number(month.slice(5, 7));
+  const next = m >= 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  return { gte: new Date(`${month}-01T00:00:00+07:00`), lt: new Date(`${next}-01T00:00:00+07:00`) };
+}
+
 export const today = (): string => vnDate();
 export const now = (): Date => new Date();
 

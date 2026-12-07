@@ -114,6 +114,11 @@ export interface DocListFilters {
   /** [v2] lọc theo đối tác (ID) và tag (phiếu có ÍT NHẤT MỘT tag trong danh sách). */
   partner_id?: string;
   tag_ids?: string[];
+  /**
+   * Lọc theo NGÀY TẠO — một tháng nghiệp vụ `YYYY-MM` (giờ VN). Ô chọn trên thanh lọc chỉ cho
+   * 6 tháng gần nhất (`recentMonthOptions` của màn danh sách); bỏ trống = mọi tháng.
+   */
+  created_month?: string;
   sort?: string;
   overdue_only?: 'true';
   missing_evidence?: 'true';

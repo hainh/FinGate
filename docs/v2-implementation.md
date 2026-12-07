@@ -1019,6 +1019,7 @@ Chỉ UI và hook phía web; không đổi API hay contract. Đã đối chiếu
 ### 18.5 Danh sách (`documents`)
 
 - Bộ lọc (chỉ danh sách phiếu): đối tác (chọn từ `/partners`, tìm theo tên; phạm vi "Toàn tập đoàn" hiện thêm tên công ty) và tag (`TagFilter`, khoá ở "Toàn tập đoàn"). Tìm kiếm `q` của server đã khớp tên đối tác, STK, MST và tên tag.
+- **Lọc ngày tạo theo TỪNG THÁNG** (`?created_month=YYYY-MM`): ô chọn chỉ có **6 tháng gần nhất** (mới nhất trước, nhãn `Tháng MM/YYYY`), không cho chọn ngày lẻ; deep-link tháng cũ hơn vẫn giữ lọc và được chèn vào ô chọn. Server (`queueFilter`) đổi tháng giờ VN thành khoảng nửa mở `created_at` `[01 00:00 +07, 01 tháng sau 00:00 +07)` — nhờ vậy phiếu tạo 23:30 ngày cuối tháng vẫn thuộc tháng đó. `created_month` đi theo cả file ⤓ Excel (`laneExportQuery`) và không đụng lọc `planned_date` (`from`/`to`).
 - Cột "Đối tác" (`partner_name`, dự phòng `payee_name`) và cột "Tag" (tối đa 2 chip + "+N"). Dòng "Nội dung" chỉ còn tên công ty.
 
 ### 18.6 Hợp đồng đã dùng

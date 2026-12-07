@@ -5,6 +5,8 @@
  * URL là state của danh sách: /chi?status=pending.gd&q=ABC&sort=-created_at — deep-link từ notification
  * mở đúng hồ sơ và QUAY LẠI vẫn giữ bộ lọc (?from=). Bộ lọc v2: `partner_id` (đối tác) và `tag_ids`
  * (CSV, phiếu có ÍT NHẤT MỘT tag) — với danh sách phiếu và hàng chờ (`source === 'documents' | 'queue'`).
+ * Bộ lọc `created_month` (chỉ danh sách phiếu): NGÀY TẠO theo TỪNG THÁNG, đúng 6 tháng gần nhất —
+ * chỉ cho chọn select theo tháng, không chọn ngày lẻ.
  * Bulk bar hiển thị TỔNG TIỀN tính qua shared `sum()` (BigInt minor units, không Number()).
  */
 
@@ -66,6 +68,33 @@ const MINE_OPTIONS = [
   { value: 'waiting_turn', label: 'Chờ đến lượt tôi duyệt' },
   { value: 'approved_by_me', label: 'Tôi đã duyệt' },
 ];
+
+/**
+ * Bộ lọc NGÀY TẠO chỉ cho chọn theo TỪNG THÁNG — đúng 6 tháng gần nhất (mới nhất trước),
+ * không cho chọn ngày lẻ. Giá trị trên URL là `YYYY-MM` (giờ VN); server đổi thành khoảng
+ * nửa mở trên `created_at` (UTC) nên phiếu tạo 23:30 ngày cuối tháng vẫn thuộc tháng đó.
+ */
+const CREATED_MONTH_COUNT = 6;
+
+/** `2026-12` → `Tháng 12/2026`. */
+export const createdMonthLabel = (month: string): string => `Tháng ${month.slice(5, 7)}/${month.slice(0, 4)}`;
+
+/**
+ * 6 tháng gần nhất tính từ hôm nay (VN), MỚI NHẤT TRƯỚC. Hàm thuần (nhận mốc tham chiếu)
+ * để test được — không đọc đồng hồ máy bên trong.
+ */
+export function recentMonthOptions(count = CREATED_MONTH_COUNT, refIso: string = today()): { value: string; label: string }[] {
+  // đánh số tháng tuyệt đối (năm*12 + tháng-1) để trừ tháng mà không phải xử lý chuyển năm thủ công
+  const base = Number(refIso.slice(0, 4)) * 12 + Number(refIso.slice(5, 7)) - 1;
+  return Array.from({ length: count }, (_x, i) => {
+    const idx = base - i;
+    const month = `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}`;
+    return { value: month, label: createdMonthLabel(month) };
+  });
+}
+
+/** `?created_month=2026-09` — chỉ nhận `YYYY-MM`, giá trị rác trên URL bị bỏ qua. */
+const parseMonthParam = (value: string): string => (/^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : '');
 
 /** Cỡ trang bảng tài chính: 20/50/100 (docs/02_design_system.md §7.21), không cuộn vô hạn. */
 const PAGE_SIZES = [20, 50, 100];
@@ -385,6 +414,8 @@ export function laneExportQuery(filters: DocListFilters, lane: Swimlane, sort: s
     q: filters.q,
     partner_id: filters.partner_id,
     tag_ids: filters.tag_ids,
+    // bộ lọc THÁNG TẠO của màn cũng phải đi theo file Excel — nếu thiếu, file rộng hơn bảng đang xem
+    created_month: filters.created_month,
     overdue_only: filters.overdue_only,
     missing_evidence: filters.missing_evidence,
     sort,
@@ -427,7 +458,7 @@ function SwimlaneBlock({
   }, [lane.key, query.isPending, total, onStatus]);
 
   // đổi sort hoặc đổi bộ lọc chung ⇒ tập dữ liệu đổi, về trang 1 kẻo rơi vào trang trống
-  const filterSig = JSON.stringify([filters.q, filters.mine, filters.partner_id, filters.tag_ids, filters.awaiting, filters.overdue_only]);
+  const filterSig = JSON.stringify([filters.q, filters.mine, filters.partner_id, filters.tag_ids, filters.created_month, filters.awaiting, filters.overdue_only]);
   useEffect(() => {
     setPage(1);
   }, [sort, filterSig]);
@@ -639,6 +670,23 @@ export function DocListScreen({
   const partnerParam = filterable ? get('partner_id') : '';
   const tagParam = filterable ? get('tag_ids') : '';
   const tagIds = useMemo(() => parseTagParam(tagParam), [tagParam]);
+  /**
+   * Lọc NGÀY TẠO theo tháng — chỉ danh sách PHIẾU (Thu/Chi, cần bổ sung, chuyển nội bộ), nơi có
+   * cột "Ngày tạo": hàng chờ APPR-01 giữ thanh lọc tối giản (ô tìm + đối tác + tag) và "Tôi đã
+   * duyệt" không nhận tham số này.
+   *
+   * 6 tháng gần nhất (mới nhất trước) — ô chọn chỉ có TỪNG THÁNG trong phạm vi này, không chọn
+   * ngày lẻ. URL là state của danh sách, nên nếu bookmark/deep-link mang tháng CŨ hơn (ngoài 6
+   * tháng) thì vẫn giữ lọc đúng tháng đó và chèn nhãn vào ô chọn — không âm thầm bỏ lọc để bảng
+   * lệch với tham số trên URL (cùng cách `PartnerFilter` giữ đối tác đang lọc ngoài kết quả tìm).
+   */
+  const monthParam = source === 'documents' ? parseMonthParam(get('created_month')) : '';
+  const monthOptions = useMemo(() => {
+    const opts = recentMonthOptions();
+    return monthParam && !opts.some((o) => o.value === monthParam)
+      ? [{ value: monthParam, label: createdMonthLabel(monthParam) }, ...opts]
+      : opts;
+  }, [monthParam]);
   // "Chờ đến lượt tôi duyệt" (ô "Phạm vi hồ sơ" của màn danh sách) = mine=to_approve + awaiting=later.
   const untilMyTurn = source === 'documents' && get('mine') === 'waiting_turn';
 
@@ -660,11 +708,12 @@ export function DocListScreen({
       overdue_only: fixed.overdue_only,
       partner_id: partnerParam || undefined,
       tag_ids: tagIds.length ? tagIds : undefined,
+      created_month: monthParam || undefined,
       limit: pageSize,
       page,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [qDebounced, get('status'), get('mine'), get('sort'), fixed, swimlanes, partnerParam, tagIds, pageSize, page, untilMyTurn, screenDefaultSort],
+    [qDebounced, get('status'), get('mine'), get('sort'), get('created_month'), fixed, swimlanes, partnerParam, tagIds, monthParam, pageSize, page, untilMyTurn, screenDefaultSort],
   );
 
   // Hàng chờ nhận đủ bộ lọc của server (q, đối tác, tag, tab) — APPR-01 bỏ ô lọc trạng thái (2 tab chia sẵn).
@@ -691,7 +740,7 @@ export function DocListScreen({
 
   const [selected, setSelected] = useState<Record<string, QueueRow>>({});
   const [bulkOpen, setBulkOpen] = useState(false);
-  const anyFilter = Boolean(qDebounced || get('status') || get('mine') || partnerParam || tagIds.length);
+  const anyFilter = Boolean(qDebounced || get('status') || get('mine') || partnerParam || tagIds.length || monthParam);
   const baseColumns = useDocColumns(showCreatedAt);
   // Tiêu đề cột chỉ hiển thị mũi tên; thứ tự do máy chủ trả theo `?sort=` (bảng phân trang — sắp trên trang là sai)
   const columns = useMemo(
@@ -713,7 +762,7 @@ export function DocListScreen({
   const clearAll = () => {
     setQText('');
     const next = new URLSearchParams(params);
-    for (const k of ['q', 'status', 'mine', 'partner_id', 'tag_ids', 'page']) next.delete(k);
+    for (const k of ['q', 'status', 'mine', 'partner_id', 'tag_ids', 'created_month', 'page']) next.delete(k);
     setParams(next);
   };
 
@@ -762,6 +811,18 @@ export function DocListScreen({
         )}
         {source === 'documents' ? (
           <FgSelect ariaLabel="Phạm vi hồ sơ" options={MINE_OPTIONS} value={get('mine')} onChange={(v) => setFilter('mine', v ?? '')} style={{ width: 190 }} />
+        ) : null}
+        {/* Ngày tạo: CHỈ chọn theo từng tháng, đúng 6 tháng gần nhất (không chọn ngày lẻ) */}
+        {source === 'documents' ? (
+          <FgSelect
+            ariaLabel="Lọc theo ngày tạo"
+            options={monthOptions}
+            value={monthParam}
+            onChange={(v) => setFilter('created_month', v ?? '')}
+            placeholder="Mọi tháng"
+            allowClear
+            style={{ width: 170 }}
+          />
         ) : null}
         {filterable && !approvalTabs && can('partner:read') ? (
           <PartnerFilter value={partnerParam} onChange={(id) => setFilter('partner_id', id)} />

@@ -343,8 +343,19 @@ export const documentListQuery = z.object({
    * `later` = phiếu còn phải qua cấp dưới tôi duyệt xong mới tới lượt tôi. Bỏ trống = cả hai.
    */
   awaiting: z.enum(['turn', 'later']).optional(),
+  /** `planned_date` từ ngày (YYYY-MM-DD, giờ VN). */
   from: businessDate.optional(),
+  /** `planned_date` tới ngày (YYYY-MM-DD, giờ VN). */
   to: businessDate.optional(),
+  /**
+   * Lọc theo NGÀY TẠO (`created_at`) — chọn theo TỪNG THÁNG `YYYY-MM` (giờ VN),
+   * UI chỉ cho chọn 6 tháng gần nhất. Không lọc = bỏ trống.
+   */
+  created_month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Tháng phải theo định dạng YYYY-MM')
+    .optional()
+    .describe('Lọc theo tháng tạo hồ sơ (YYYY-MM, giờ VN) — UI chỉ cho chọn 6 tháng gần nhất'),
   amount_min: z.string().regex(/^\d+$/).optional(),
   amount_max: z.string().regex(/^\d+$/).optional(),
   overdue_only: z.enum(['true', 'false']).optional(),

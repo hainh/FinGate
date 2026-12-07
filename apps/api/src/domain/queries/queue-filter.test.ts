@@ -202,3 +202,35 @@ describe('queueFilter — lọc trạng thái (Chi chờ duyệt ghim mọi pend
     expect(queueFilter(base({ kind: 'spend', status: 'pending.gd' })).status).toBe('pending.gd');
   });
 });
+
+describe('queueFilter — lọc NGÀY TẠO theo tháng', () => {
+  it('không truyền tháng → không đụng tới created_at', () => {
+    expect(queueFilter(base({})).created_at).toBeUndefined();
+  });
+
+  it('một tháng → khoảng nửa mở trên created_at theo giờ VN (UTC+7)', () => {
+    const f = queueFilter(base({ createdMonth: '2026-09' }));
+    expect(f.created_at).toEqual({
+      $gte: new Date('2026-09-01T00:00:00+07:00'),
+      $lt: new Date('2026-10-01T00:00:00+07:00'),
+    });
+    // 23:30 ngày 30/09 giờ VN (16:30Z) vẫn thuộc tháng 9
+    const lastNight = new Date('2026-09-30T16:30:00Z');
+    const range = f.created_at as { $gte: Date; $lt: Date };
+    expect(lastNight.getTime()).toBeGreaterThanOrEqual(range.$gte.getTime());
+    expect(lastNight.getTime()).toBeLessThan(range.$lt.getTime());
+  });
+
+  it('tháng 12 chuyển năm đúng (không cộng nhầm thành tháng 13)', () => {
+    expect(queueFilter(base({ createdMonth: '2026-12' })).created_at).toEqual({
+      $gte: new Date('2026-12-01T00:00:00+07:00'),
+      $lt: new Date('2027-01-01T00:00:00+07:00'),
+    });
+  });
+
+  it('không đè lọc `planned_date` (from/to) — hai bộ lọc độc lập', () => {
+    const f = queueFilter(base({ createdMonth: '2026-09', from: '2026-09-10', to: '2026-09-20' }));
+    expect(f.created_at).toBeDefined();
+    expect(f.planned_date).toEqual({ $gte: '2026-09-10T00:00', $lte: '2026-09-20T23:59' });
+  });
+});
