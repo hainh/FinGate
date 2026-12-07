@@ -199,6 +199,23 @@ export async function downloadFile(path: string, body: Record<string, unknown>, 
 }
 
 /**
+ * Tải file qua GET (excel danh sách hồ sơ) — vẫn đi qua `apiCall` nên cookie phiên và
+ * header `x-company-scope` theo đúng request; lỗi server (problem+json) thành `ApiRequestError`
+ * để caller hiện nguyên văn `detail` (vd "vượt giới hạn dòng").
+ */
+export async function downloadGet(path: string, query: Record<string, string | number | boolean | string[] | undefined>, filename: string): Promise<void> {
+  const res = await apiCall(path, { query, raw: true });
+  const blob = await (res as unknown as Response).blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+}
+
+/**
  * Mở URL tải file bằng điều hướng trình duyệt — theo được 302 presigned của storage
  * (S3/R2) mà `fetch` không đọc được do CORS. Dùng cho sao lưu dữ liệu.
  */

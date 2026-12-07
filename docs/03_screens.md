@@ -147,7 +147,7 @@ Chuyển tiền nội bộ: tab `Tóm tắt` **bắt buộc** 2 cột đối ứ
 
 | ID | Màn hình | Route | Vai trò | Component | St | Ph | Nền |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CHI-01 | Đề nghị chi (danh sách) | `/chi` | KT, CV, KTT, PGĐ, GĐ | `FgFilterBar`, `FgTable` (column order §7.10), column chooser, density, `Lưu view`; **sort mặc định `-created_at`** (mới tạo nhất lên đầu, mỗi swimlane xếp cột riêng) | loading/empty/error/partial, `draft` của mình, vượt hạn mức → marker | P1 | D/T |
+| CHI-01 | Đề nghị chi (danh sách) | `/chi` | KT, CV, KTT, PGĐ, GĐ | `FgFilterBar`, `FgTable` (column order §7.10), column chooser, density, `Lưu view`; **sort mặc định `-created_at`** (mới tạo nhất lên đầu, mỗi swimlane xếp cột riêng); tiêu đề mỗi swimlane: trái = tên khối + **tổng tiền MỌI kết quả** (không chỉ trang đang xem) · giữa = số hồ sơ · phải = **⤓ Excel** (`GET /documents/export`, đúng bộ lọc + cột sắp xếp của khối, không phân trang) | loading/empty/error/partial, `draft` của mình, vượt hạn mức → marker | P1 | D/T |
 | CHI-02 | Tạo đề nghị chi | `/chi/moi` | KT, CV | form §V blueprint: `FgCompanyPicker` `FgUserPicker` `FgSelect`(loại chi) `FgMoneyInput` `FgDatePicker` `FgDocList` `FgField`; panel phụ "dư khả dụng sau khi chi" | autosave draft, lỗi submit (focus field đầu tiên), warning vượt ngân sách/hạn mức, thiếu chứng từ bắt buộc, rời trang khi dirty | P2 | D/T |
 | CHI-03 | Sửa đề nghị chi | `/chi/:id/sua` | KT, CV (chỉ khi `draft`/`changes_requested`, hoặc được cấp quyền) | khung CHI-02 | bị khóa vì đã qua cấp (`readOnly`), diff với bản đã duyệt | P2 | D/T |
 | CHI-04 | Chi chờ duyệt | `/chi/cho-duyet` | KTT, PGĐ, GĐ | **khung CHI-01** + filter ghim `pending.*` | như APPR-01 | P1 | D |
@@ -163,7 +163,7 @@ Chuyển tiền nội bộ: tab `Tóm tắt` **bắt buộc** 2 cột đối ứ
 
 | ID | Màn hình | Route | Vai trò | Component | St | Ph | Nền |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| THU-01 | Khoản thu (danh sách) | `/thu` | KT, CV, KTT, GĐ | `FgFilterBar`, `FgTable` (§7 column order); **sort mặc định `-created_at`** (mới tạo nhất lên đầu, mỗi swimlane xếp cột riêng) | loading/empty/error, `draft` | P1 | D/T |
+| THU-01 | Khoản thu (danh sách) | `/thu` | KT, CV, KTT, GĐ | `FgFilterBar`, `FgTable` (§7 column order); **sort mặc định `-created_at`** (mới tạo nhất lên đầu, mỗi swimlane xếp cột riêng); tiêu đề swimlane như CHI-01 (tổng tiền mọi kết quả · số hồ sơ · ⤓ Excel) | loading/empty/error, `draft` | P1 | D/T |
 | THU-02 | Tạo / sửa khoản thu | `/thu/moi`, `/thu/:id/sua` | KT, CV | form §VII: khách hàng, dự kiến thu, ngày, HĐ, hóa đơn, công nợ, TK đích (nhận tiền), nội dung | autosave, validate HĐ/công nợ | P2 | D/T |
 | THU-03 | Dự kiến thu | `/thu/du-kien` | KTT, PGĐ, GĐ | `FgSegmented` [Hôm nay · 7 ngày · 30 ngày] + `FgTable` + `FgKpiCard` tổng | chưa có KH nào trong khoảng | P2 | D/M |
 | THU-04 | Thu quá hạn | `/thu/qua-han` | KTT, GĐ | `FgTable` + `FgStatusChip strong` overdue + cột "quá hạn N ngày" + CTA `Đôn đốc` | 0 khoản (success) | P2 | D/M |

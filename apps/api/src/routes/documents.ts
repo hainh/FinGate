@@ -70,7 +70,10 @@ import {
   PARTNER_REASSIGN_ROLES,
   UNRESTRICTED_DELETE_ROLES,
 } from '../domain/entitlement/index.ts';
-import { awaitingBadge, cashKttIdsForScope, decisionPack, docHref, queryQueue } from '../domain/queries/index.ts';
+import { awaitingBadge, cashKttIdsForScope, decisionPack, docHref, exportQueueRows, queryQueue } from '../domain/queries/index.ts';
+import { buildExportSheet, writeXlsx } from '../domain/reports/export-sheet.ts';
+import type { ReportColumn } from '../domain/reports/index.ts';
+import { getEnv } from '../env.ts';
 import { mirrorAudit, buildHistoryEntry } from '../domain/audit/index.ts';
 import { assertAccountAllowedForCompany, assertGroupAccountForCompany } from '../domain/accounts.ts';
 import { invalidateFor, rebuildEvidence } from '../domain/side-effects.ts';
@@ -127,6 +130,25 @@ import {
  * (cấp duyệt đổi tài khoản) ở `domain/accounts.ts` (§VIII). */
 
 /**
+ * Cột của file Excel danh sách hồ sơ — cùng thứ tự và cùng nhãn với bảng trên màn (docs/03_screens.md
+ * §21), thêm "Đã chờ" và "Ngày tạo" vì hai cột này có thật trong dữ liệu và hữu ích khi lọc trong Excel.
+ * `type: 'money'` → ô là SỐ + cột "Đơn vị" riêng (SUM/PIVOT được); `'date'` → Date thật (dd/mm/yyyy).
+ */
+const DOC_EXPORT_COLUMNS: ReportColumn[] = [
+  { key: 'code', label: 'Mã', type: 'text', align: 'left' },
+  { key: 'kind_label', label: 'Loại phiếu', type: 'text', align: 'left' },
+  { key: 'company', label: 'Công ty', type: 'text', align: 'left' },
+  { key: 'content', label: 'Nội dung', type: 'text', align: 'left' },
+  { key: 'partner', label: 'Đối tác', type: 'text', align: 'left' },
+  { key: 'amount', label: 'Số tiền', type: 'money', align: 'right' },
+  { key: 'status_label', label: 'Trạng thái', type: 'text', align: 'left' },
+  { key: 'owner', label: 'Bàn xử lý', type: 'text', align: 'left' },
+  { key: 'waiting_days', label: 'Đã chờ (ngày)', type: 'days', align: 'right' },
+  { key: 'planned_date', label: 'Hạn thanh toán', type: 'date', align: 'left' },
+  { key: 'created_at', label: 'Ngày tạo', type: 'date', align: 'left' },
+];
+
+/**
  * `/api/v1/documents` + `/api/v1/queue*`.
  * Kiến trúc ghi `attachments:prepare`; ở đây dùng `/attachments/prepare` vì
  * path-to-regexp coi `:` là dấu hiệu tham số — cùng hành vi, khác ký tự.
@@ -144,7 +166,7 @@ export function documentRoutes(app: FastifyInstance): void {
         const actor = requireActor(req);
         const scope = requireScope(req);
         const q = validate(documentListQuery, req.query);
-        const { items, total } = await queryQueue({
+        const { items, total, totalMinor } = await queryQueue({
           scope,
           userId: actor.user_id,
           role: actor.role,
@@ -164,8 +186,103 @@ export function documentRoutes(app: FastifyInstance): void {
           sort: q.sort,
           limit: q.limit,
           page: q.page,
+          // tổng tiền trên DÒNG TIÊU ĐỂ bảng (swimlane) là của MỌI kết quả, không phải trang đang xem
+          sum_all_amount: true,
         });
-        return ok(reply, { items, total, limit: q.limit, page: q.page }, { maxAge: 15 });
+        return ok(
+          reply,
+          {
+            items,
+            total,
+            // cùng hình với `summary` của /queue: FE đổi từ "tổng trang này" sang "tổng mọi kết quả"
+            summary: totalMinor === undefined ? undefined : { count: total, amount: totalMinor.toString(), compact: formatMoney(money(totalMinor), { mode: 'compact' }) },
+            limit: q.limit,
+            page: q.page,
+          },
+          { maxAge: 15 },
+        );
+      },
+    }),
+  );
+
+  /**
+   * Xuất Excel một bảng hồ sơ (nút "⤓ Excel" trên tiêu đề mỗi swimlane): áp ĐÚNG bộ lọc đang chọn
+   * trên màn hình (trạng thái của khối, ô tìm, đối tác, tag, phạm vi) và THỨ TỰ theo cột người dùng
+   * đã bấm — không phân trang, file gồm mọi hồ sơ khớp lọc.
+   *
+   * Tiền trong file là SỐ thật + cột "Đơn vị" riêng (quy ước của `buildExportSheet`), ô ngày là Date
+   * để sort/filter/lọc tháng trong Excel chạy đúng; watermark người xuất ở cuối file + audit log.
+   */
+  app.route(
+    defineRoute({
+      method: 'GET',
+      url: '/documents/export',
+      config: { perms: ['doc:read'] as Permission[], screen: 'CHI-01', summary: 'Xuất Excel danh sách hồ sơ (theo bộ lọc + cột sắp xếp đang chọn)' },
+      schema: { tags: ['documents'], querystring: documentListQuerySchema },
+      handler: async (req, reply: FastifyReply) => {
+        const actor = requireActor(req);
+        const scope = requireScope(req);
+        const q = validate(documentListQuery, req.query);
+        const cap = getEnv().EXPORT_ROW_LIMIT;
+        const { items, total, truncated } = await exportQueueRows(
+          {
+            scope,
+            userId: actor.user_id,
+            role: actor.role,
+            canPay: actor.permissions.includes('payment:mark'),
+            kind: q.kind,
+            status: q.status as string[] | string | undefined,
+            companyId: q.company_id,
+            mine: q.mine,
+            awaiting: q.awaiting,
+            from: q.from,
+            to: q.to,
+            q: q.q,
+            partnerId: q.partner_id ?? null,
+            tagIds: parseIdList(q.tag_ids),
+            overdueOnly: q.overdue_only === 'true',
+            missingEvidenceOnly: q.missing_evidence === 'true',
+            sort: q.sort,
+          },
+          cap,
+        );
+        if (truncated) {
+          // thà bắt người dùng thu hẹp bộ lọc còn hơn giao một file thiếu dòng mà không báo
+          throw new ApiError({
+            code: 'FG-VAL-001',
+            detail: `Danh sách có ${total} hồ sơ, vượt giới hạn ${cap} dòng. Hãy thu hẹp bộ lọc rồi xuất lại.`,
+          });
+        }
+        const sheet = buildExportSheet(
+          DOC_EXPORT_COLUMNS,
+          items.map((r) => ({
+            code: r.code,
+            kind_label: r.kind_label,
+            company: r.company_code || r.company_name,
+            content: r.purpose || r.title,
+            partner: r.partner_name ?? r.payee_name,
+            amount: r.amount,
+            status_label: r.status_label,
+            owner: r.owner_name ?? r.current_owner ?? '',
+            waiting_days: r.waiting_days,
+            planned_date: r.planned_date,
+            created_at: r.created_at,
+          })),
+        );
+        const watermark = `Xuất bởi ${actor.name} · ${new Date().toLocaleString('vi-VN')} · ${total} hồ sơ`;
+        const filename = `ho-so${q.kind ? `-${q.kind}` : ''}.xlsx`;
+        reply.header('Content-Disposition', `attachment; filename="${filename}"`);
+        reply.header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        await writeXlsx(sheet, reply.raw, { sheetName: q.kind ? (DOC_KIND_LABEL[q.kind] ?? q.kind) : 'Hồ sơ', watermark, filename });
+        await mirrorAudit({
+          at: new Date(),
+          actor: { user_id: actor.user_id, name: actor.name, role: actor.role },
+          action: 'document.export',
+          subject: { type: 'documents', id: null, code: `${total} dòng` },
+          company_id: actor.company_id,
+          ip: requestCtx(req).ip,
+        });
+        return reply;
       },
     }),
   );

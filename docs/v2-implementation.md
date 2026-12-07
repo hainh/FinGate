@@ -1727,6 +1727,21 @@ Mục tiêu: giúp người dùng **sớm phát hiện phiếu trùng** khi lậ
 
 **Chưa xử lý**: bản sao `payee.name` / `party_name` đã snapshot trên **phiếu cũ** vẫn giữ chuỗi lặp (phiếu có `version` + CAS nên không sửa tràn lan); màn Ngân hàng `bank.tsx:163` nối `company_name · account_name` cũng lặp tương tự nhưng đó là dữ liệu tài khoản, không phải đối tác.
 
+## 34. Xuất Excel theo từng bảng swimlane + tổng tiền của MỌI kết quả (CHI-01 / THU-01)
+
+**Yêu cầu**: mỗi khối swimlane trên màn Phiếu chi / Phiếu thu có nút **⤓ Excel** xuất đúng bảng đó (theo bộ lọc đang chọn và cột đang sắp), tiêu đề khối xếp lại: nút ở **phải**, **số hồ sơ ở giữa**, và **tổng tiền lấy từ toàn bộ kết quả** thay vì `pageSum` (tổng chỉ tính trên trang đang xem — con số gây nhầm lẫn nhất của bảng phân trang).
+
+**Cách sửa**
+
+- **API — tổng mọi kết quả** (`domain/queries/index.ts`): dựng filter của danh sách tách vào `queueFind()` để `queryQueue` và bản xuất đi chung MỘT đường (file không bao giờ lệch bảng). Thêm cờ `sum_all_amount` vào `QueueQuery`: bật ⇒ `queryQueue` trả thêm `totalMinor` (cộng qua cursor chỉ lấy `amount.minor`, cùng filter với bảng); tắt ⇒ y như trước, không tốn lượt quét. Lý do dùng `find().cursor()` chứ không `aggregate $match`: mongoose **không cast** ObjectId trong aggregate, mà filter danh sách có `partner_id` / `tag_ids` / `created_by` là chuỗi ⇒ cộng bằng aggregate sẽ âm thầm ra 0 khi người dùng đang lọc đối tác/tag. Tiền cộng theo minor thuần, cùng quy ước `sum(…, 'VND')` của UI.
+- **API — `GET /documents/export`** (`routes/documents.ts`, `perms: doc:read`): nhận đúng `documentListQuery` (kind, mảng `status` của khối, `q`, `partner_id`, `tag_ids`, `mine`, `awaiting`, `overdue_only`, `sort`), **bỏ phân trang**, đọc tối đa `EXPORT_ROW_LIMIT + 1` dòng — vượt trần thì từ chối kèm hướng dẫn thu hẹp bộ lọc, không giao file thiếu dòng. Dựng `buildExportSheet` + `writeXlsx` stream trực tiếp `reply.raw` (quy ước §32: tiền là SỐ + cột "Đơn vị", ngày là Date, watermark "Xuất bởi …", không dòng TỔNG), audit `document.export`. Cổng quyền là `doc:read` (người xem được bảng thì xuất được bảng — `report:export` + step-up chỉ áp cho báo cáo gộp, §32/arch §7.2).
+- **Web — header khối** (`screens/documents.tsx › SwimlaneBlock`): grid `1fr auto 1fr` — trái = tên khối + `tổng {summary.compact}` (từ server, mọi kết quả) · giữa = `{total} hồ sơ` · phải = nút ⤓ Excel (`exporting` → khoá nút, toast khi xong/lỗi). Bộ lọc xuất tách thành hàm thuần `laneExportQuery(filters, lane, sort)` — **sort lấy từ state của khối**, không từ URL, vì mỗi khối sắp xếp cột riêng. Chân bảng không swimlane giữ nguyên `data.summary`, bỏ chữ "đang chờ" với màn danh sách phiếu (nó chỉ đúng với hàng chờ APPR-01).
+- **Web — `downloadGet(path, query, filename)`** (`app/api.ts`): tải file qua GET nhưng vẫn đi qua `apiCall` ⇒ cookie phiên + header `x-company-scope` theo đúng request (khác `openDownload` điều hướng thô, không gắn được scope); lỗi `problem+json` thành `ApiRequestError` để hiện nguyên văn `detail` của server.
+
+**Kiểm thử**: `apps/web/src/screens/documents.test.ts` (+3 ca cho `laneExportQuery`: giữ đủ bộ lọc chung + `status` của khối, dùng sort của khối chứ không phải sort URL, và KHÔNG kèm `page`/`limit` — lẫn hai tham số đó là file chỉ còn đúng một trang). Lớp Mongo đã verify bằng harness tạm `mongodb-memory-server` (7 ca: tổng gồm mọi trang, tắt cờ ⇒ không cộng, cast `partner_id`/`tag_ids` trong cả danh sách lẫn tổng, export đúng thứ tự cột đã chọn, `truncated` theo trần) — **không commit** vì `pnpm-workspace.yaml` còn chặn postinstall binary Mongo (`allowBuilds: false`, §15); bật lại khi dựng API integration test.
+
+**Chưa xử lý**: file xuất không có dòng TỔNG (đúng quy ước §32) — tổng tiền chỉ hiện trên tiêu đề bảng; thêm cột "Tag"/"Bộ phận" vào `DOC_EXPORT_COLUMNS` nếu cần; phần thuần `laneExportQuery` chưa có test render (web chưa có `@testing-library/react`).
+
 
 
 

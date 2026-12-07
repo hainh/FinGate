@@ -24,12 +24,13 @@ import {
   today,
 } from '@fingate/shared';
 import { useAwaitingTurnCount, useDocuments, useProcessed, useQueue, type DocListFilters, type QueueFilters } from '../app/queries.ts';
+import { ApiRequestError, downloadGet } from '../app/api.ts';
 import { onSortChange, withServerSort } from '../app/table-sort.ts';
 import type { QueueRow } from '../app/types.ts';
 import { FgButton, FgCheckbox, FgDateTime, FgMoneyStack, FgSelect, FgStatusChip, FgText } from '../components/primitives.tsx';
 import { FgEmptyState, FgPagination, FgSkeletonTable, FgTable, FgTabs, useIsCardView } from '../components/uitk.tsx';
 import { FgPageHeader } from '../components/shell.tsx';
-import { FgQuery, useDebounced } from '../components/pagekit.tsx';
+import { FgQuery, useDebounced, useToast } from '../components/pagekit.tsx';
 import { SCOPE_ALL, useAuth, useUi } from '../app/store.tsx';
 import { OwnerLine } from '../components/finance.tsx';
 import { TagFilter } from '../components/tag-input.tsx';
@@ -368,9 +369,33 @@ function FilterBar({ children }: { children: ReactNode }): ReactNode {
 }
 
 /**
+ * Xuất Excel ĐÚNG bảng này: cùng bộ lọc chung của màn (kind, ô tìm, đối tác, tag, phạm vi,
+ * `overdue_only`), trạng thái của khối và THỨ TỰ theo cột đang chọn trên khối — server bỏ phân
+ * trang nên file gồm mọi hồ sơ khớp lọc (không chỉ trang đang xem).
+ *
+ * Tách thành hàm thuần để test được hợp đồng "không kèm `page`/`limit`, sort là của khối":
+ * nếu lẫn hai tham số đó, file sẽ chỉ có đúng một trang thay vì toàn bộ kết quả.
+ */
+export function laneExportQuery(filters: DocListFilters, lane: Swimlane, sort: string): Record<string, string | string[] | undefined> {
+  return {
+    kind: filters.kind,
+    status: lane.statuses,
+    mine: filters.mine,
+    awaiting: filters.awaiting,
+    q: filters.q,
+    partner_id: filters.partner_id,
+    tag_ids: filters.tag_ids,
+    overdue_only: filters.overdue_only,
+    missing_evidence: filters.missing_evidence,
+    sort,
+  };
+}
+
+/**
  * MỘT khối swimlane = một BẢNG ĐỘC LẬP: query riêng theo `statuses` của khối (`/documents?status=…`),
  * sort theo cột RIÊNG và phân trang RIÊNG (state trong bộ nhớ — các khối không ảnh hưởng nhau).
  * Ẩn phân trang khi số hồ sơ vừa trong một trang (mặc định 50 dòng).
+ * Tiêu đề khối: trái = tên + tổng tiền MỌI kết quả · giữa = số hồ sơ · phải = nút ⤓ Excel.
  */
 function SwimlaneBlock({
   lane,
@@ -387,9 +412,11 @@ function SwimlaneBlock({
   onStatus: (key: string, st: { loading: boolean; total: number }) => void;
 }): ReactNode {
   const navigate = useNavigate();
+  const { message } = useToast();
   const [sort, setSort] = useState<string>(defaultSort);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [exporting, setExporting] = useState(false);
   const query = useDocuments({ ...filters, status: lane.statuses, sort, page, limit: pageSize });
   const rows = query.data?.items ?? [];
   const total = query.data?.total ?? 0;
@@ -411,6 +438,21 @@ function SwimlaneBlock({
 
   const cols = useMemo(() => withServerSort(columns, SORTABLE_COLUMNS, sort, defaultSort), [columns, sort, defaultSort]);
 
+  /** Bộ lọc + cột sắp xếp của file Excel — xem `laneExportQuery`. */
+  const exportQuery = useMemo(() => laneExportQuery(filters, lane, sort), [filters, lane, sort]);
+  const onExport = async (): Promise<void> => {
+    setExporting(true);
+    try {
+      await downloadGet('/documents/export', exportQuery, `ho-so-${lane.key}-${today()}.xlsx`);
+      message.success('Đang tải Excel…');
+    } catch (e) {
+      // server giữ quyền quyết định: vượt trần dòng → nói rõ nên thu hẹp bộ lọc ở đâu
+      message.error(e instanceof ApiRequestError && e.problem.detail ? e.problem.detail : 'Không xuất được Excel — thử lại.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   if (query.isPending) {
     return (
       <section style={{ marginBottom: 'var(--fg-space-5)' }}>
@@ -426,14 +468,34 @@ function SwimlaneBlock({
   // khối trống → ẩn (giữ hành vi cũ: chỉ hiện khối có hồ sơ)
   if (total === 0) return null;
 
-  const pageSum = formatMoney(sum(rows.map((r) => money(r.amount as { minor: unknown; currency?: string })), 'VND'), { mode: 'compact' });
+  // TỔNG TIỀN của MỌI kết quả (không phải trang đang xem) — server cộng qua `sum_all_amount`
+  const allSum = query.data?.summary?.compact ?? formatMoney(sum(rows.map((r) => money(r.amount as { minor: unknown; currency?: string })), 'VND'), { mode: 'compact' });
   return (
     <section style={{ marginBottom: 'var(--fg-space-5)' }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 'var(--fg-space-2)' }}>
-        <FgText style="h4">{lane.title}</FgText>
+      {/* trái: tên khối + tổng tiền mọi kết quả · giữa: số hồ sơ · phải: nút xuất Excel */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr auto 1fr',
+          alignItems: 'baseline',
+          gap: 'var(--fg-space-3)',
+          marginBottom: 'var(--fg-space-2)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 'var(--fg-space-3)', minWidth: 0, flexWrap: 'wrap' }}>
+          <FgText style="h4">{lane.title}</FgText>
+          <FgText style="bodyS" color="muted">
+            tổng <span className="fg-num">{allSum}</span>
+          </FgText>
+        </div>
         <FgText style="bodyS" color="muted">
-          {total} hồ sơ · <span className="fg-num">{pageSum}</span>
+          {total} hồ sơ
         </FgText>
+        <div style={{ justifySelf: 'end' }}>
+          <FgButton size="small" variant="secondary" disabled={exporting} onClick={() => void onExport()} aria-label={`Xuất Excel: ${lane.title}`}>
+            {exporting ? 'Đang xuất…' : '⤓ Excel'}
+          </FgButton>
+        </div>
       </div>
       <div className="fg-card" style={{ padding: 0, overflow: 'hidden' }}>
         <FgTable<QueueRow>
@@ -901,7 +963,8 @@ export function DocListScreen({
                   {data.summary ? (
                     <div style={{ padding: 'var(--fg-space-3) var(--fg-space-5)', borderTop: '1px solid var(--fg-border-subtle)' }}>
                       <FgText style="bodyS" color="muted">
-                        {data.summary.count} hồ sơ · tổng <span className="fg-num">{data.summary.compact}</span> đang chờ
+                        {data.summary.count} hồ sơ · tổng <span className="fg-num">{data.summary.compact}</span>
+                        {source === 'queue' ? ' đang chờ' : ''}
                       </FgText>
                     </div>
                   ) : null}

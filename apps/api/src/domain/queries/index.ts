@@ -198,6 +198,12 @@ export interface QueueQuery {
   sort?: string;
   limit: number;
   page?: number;
+  /**
+   * Thêm tổng `amount.minor` của TOÀN BỘ kết quả (không chỉ trang đang xem) vào phản hồi.
+   * Tốn một lượt quét tập khớp lọc (read-only, chỉ lấy trường tiền) nên BẬT CÓ CHỦ ĐÍCH:
+   * danh sách phiếu theo swimlane cần con số này cho dòng "N hồ sơ · tổng X" trên tiêu đề khối.
+   */
+  sum_all_amount?: boolean;
 }
 
 const LIST_PROJECTION = {
@@ -482,11 +488,15 @@ export function sortForQueue(sort?: string): Record<string, 1 | -1> {
   return { sla_deadline: 1, updated_at: 1 };
 }
 
-export async function queryQueue(input: QueueQuery): Promise<{ items: QueueRow[]; total: number }> {
+/**
+ * Hàng tìm của danh sách/hàng chờ: scope + bộ lọc + thứ tự, CHƯA cắt trang.
+ * Tách ra để danh sách (skip/limit) và bản xuất Excel (toàn bộ kết quả) dùng chung ĐÚNG
+ * một cách dựng filter — file xuất không bao giờ lệch với bảng đang xem.
+ */
+async function queueFind(input: QueueQuery) {
   const scope = scopeOf(input.scope);
   const search = input.q ? await searchRefIds(input.q, scope) : {};
   const f = withScope(scope, queueFilter({ ...input, ...search }));
-  const skip = ((input.page ?? 1) - 1) * input.limit;
   // `_id` là khoá tie-break: các khoá sắp xếp (hạn SLA, số tiền, ngày) không duy nhất, nếu không thì
   // phân trang skip/limit có thể trả trùng hoặc sót hồ sơ giữa các trang.
   let find = Models.Document.find(f as never)
@@ -495,9 +505,45 @@ export async function queryQueue(input: QueueQuery): Promise<{ items: QueueRow[]
   // tiêu đề / nội dung tiếng Việt: so sánh theo bảng chữ cái (có dấu); chỉ bật khi sắp theo chữ để các truy vấn khác vẫn dùng index
   const sortField = parseSort(input.sort, QUEUE_SORT_FIELDS)?.field;
   if (sortField === 'title' || sortField === 'purpose') find = find.collation({ locale: 'vi' });
-  const [rows, total] = await Promise.all([find.skip(skip).limit(input.limit).lean(), Models.Document.countDocuments(f as never)]);
+  return { f, find };
+}
+
+/**
+ * Tổng `amount.minor` của MỌI hồ sơ khớp bộ lọc (không phải chỉ trang đang xem) — cùng đường
+ * dựng filter với danh sách nên số luôn khớp bảng; cộng theo minor thuần như `sum(…, 'VND')`
+ * của UI (danh sách phiếu thu/chi mặc định một loại tiền). Đọc qua cursor, không nạp cả tập.
+ */
+async function sumQueueMinor(f: Record<string, unknown>): Promise<bigint> {
+  return sumDocumentMinor(Models.Document.find(f as never).select({ 'amount.minor': 1 }).lean().cursor());
+}
+
+export async function queryQueue(input: QueueQuery): Promise<{ items: QueueRow[]; total: number; totalMinor?: bigint }> {
+  const { f, find } = await queueFind(input);
+  const skip = ((input.page ?? 1) - 1) * input.limit;
+  const [rows, total, totalMinor] = await Promise.all([
+    find.skip(skip).limit(input.limit).lean(),
+    Models.Document.countDocuments(f as never),
+    input.sum_all_amount ? sumQueueMinor(f) : Promise.resolve(undefined),
+  ]);
   const items = await decorateRows(rows as unknown as Record<string, unknown>[]);
-  return { items, total };
+  return { items, total, totalMinor };
+}
+
+/**
+ * MỌI hồ sơ khớp bộ lọc cho bản xuất Excel — không phân trang, giữ đúng thứ tự cột đang chọn.
+ * Đọc tối đa `cap + 1` dòng để caller biết danh sách vượt trần mà không nạp cả triệu bản ghi.
+ * Không cộng tổng tiền ở đây: file xuất theo quy ước `buildExportSheet` là SỐ THÔ, không dòng TỔNG.
+ */
+export async function exportQueueRows(
+  input: Omit<QueueQuery, 'limit' | 'page'>,
+  cap: number,
+): Promise<{ items: QueueRow[]; total: number; truncated: boolean }> {
+  // `limit` chỉ để khớp kiểu `QueueQuery` — bản xuất KHÔNG phân trang, trần dòng đặt ở `find.limit(cap+1)`
+  const { f, find } = await queueFind({ ...input, limit: cap + 1 });
+  const [rows, total] = await Promise.all([find.limit(cap + 1).lean(), Models.Document.countDocuments(f as never)]);
+  const truncated = rows.length > cap;
+  const items = await decorateRows((truncated ? rows.slice(0, cap) : rows) as unknown as Record<string, unknown>[]);
+  return { items, total, truncated };
 }
 
 interface StepLite {
