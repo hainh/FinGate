@@ -84,7 +84,6 @@ import { activateLoanOnDisbursement, applyRolloverResultToLoan, assertLoanForRol
 import { releaseLoansOfSource } from '../domain/automation/actions/source.ts';
 import { loansToRevertOnDelete, revertLoansOnDelete } from '../domain/debt/loan-on-delete.ts';
 import {
-  assertDisbursementNotChosenLoan,
   assertDocumentLinkable,
   diffIds,
   manualLinkTargetType,
@@ -94,7 +93,6 @@ import {
   sameOffsetPlan,
   storedOffsetToPlan,
   assertTransferTargetFits,
-  type StoredLoanChoice,
   type VoucherKind,
 } from '../domain/vouchers/rules.ts';
 import { isOffsetRuleLink, releaseOffsetRuleLinks } from '../domain/vouchers/offset.ts';
@@ -1171,17 +1169,10 @@ export function documentRoutes(app: FastifyInstance): void {
                 { to_type: 'document', to_id: params.id },
               ],
             } as never)
-              .select({ origin: 1, relation: 1, to_type: 1, to_id: 1 })
-              .lean<{ origin?: string | null; relation?: string | null; to_type?: string | null; to_id?: unknown } | null>()
+              .select({ _id: 1 })
+              .lean<{ _id: unknown } | null>()
           : null;
         if (!owned) throw new ApiError({ code: 'FG-WF-001', status: 404, detail: 'Không tìm thấy liên kết của phiếu này' });
-        // v2 §11.2: liên kết do quy trình tự động tạo không gỡ tay — đổi lựa chọn vay trên phiếu để quy trình tự cập nhật.
-        // Ngoại lệ `funded_by` (§11.5): gỡ tay để giữ khoản vay cho mục đích khác khi phiếu chi bị huỷ sau khi đã có tiền.
-        if (owned.origin === 'automation' && owned.relation !== 'funded_by') {
-          throw new ApiError({ code: 'FG-WF-005', detail: 'Liên kết do quy trình tự động tạo — không gỡ tay. Đổi lựa chọn vay trên phiếu để quy trình cập nhật liên kết và khoản vay.' });
-        }
-        // v2 §11.4 (b): giải ngân tới khoản vay ĐANG CHỌN trên phiếu — cùng quy tắc ở màn khoản vay (`unassignLoanLink`).
-        assertDisbursementNotChosenLoan(owned, (doc.options as unknown as { loan?: StoredLoanChoice | null } | null | undefined)?.loan);
         await removeLink({
           link_id: params.linkId,
           reason: body.reason,

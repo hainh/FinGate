@@ -351,7 +351,7 @@ export function bankDebtRoutes(app: FastifyInstance): void {
     }),
   );
 
-  /* ----------------- chi bằng vốn vay (funded_by): gỡ thủ công có lý do (v2 §11.5 ngoại lệ) ----------------- */
+  /* ----------------- chi bằng vốn vay (funded_by): gỡ thủ công có lý do ----------------- */
 
   app.route(
     defineRoute({

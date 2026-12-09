@@ -1042,87 +1042,46 @@ test('R2-32 phiếu "Để sau" có liên kết giải ngân thủ công 20 tri�
   expect.soft(orphans.map((l: any) => l.code), 'không có khoản vay tự sinh chờ giải ngân mà không có liên kết giải ngân').toEqual([]);
 });
 
-test('R2-33 gỡ tay liên kết "Gắn khoản vay đã có" bị chặn (FG-WF-005, như liên kết tự động) từ phiếu, API và giao diện màn khoản vay: liên kết còn hiệu lực; lưu lại phiếu không tạo liên kết trùng', async ({ as }) => {
+test('R2-33 gỡ tay liên kết "Gắn khoản vay đã có" được phép theo quyền (không còn chặn FG-WF-005): gỡ từ màn khoản vay (giao diện) và từ phiếu (API); lưu lại phiếu thì gán lại đúng một liên kết theo lựa chọn vay', async ({ as }) => {
   test.setTimeout(200_000);
   const { page, cta } = await staffPage(as);
   const bank = await createPartner(page, cta, 'bank', uniq('NH R2 gỡ tay'));
   const manual = await createManualLoan(page, cta, bank._id, '200000000', '2027-12-31');
   const docId = await createExistingLoanReceipt(page, cta, bank, manual.code, '50000000');
-  const linked = await eventually('liên kết tới khoản đã có', () => getDocument(page, docId, cta), (d) => !!disbursementLinkTo(d, manual._id));
+  await eventually('liên kết tới khoản đã có', () => getDocument(page, docId, cta), (d) => !!disbursementLinkTo(d, manual._id));
   // chờ bộ máy xử lý xong lượt của lần lưu (tránh đua với việc gỡ: lượt đang chạy vẫn có thể gán lại)
   await eventually('lượt R2 của lần lưu đã xong', () => runsOfDocument(page, docId, cta), (rs) => rs.some((r) => r.rule_code === 'R2' && r.status === 'done'));
   await page.waitForTimeout(1_500);
 
-  // liên kết theo lựa chọn "Gắn khoản vay đã có" không gỡ tay (như liên kết tự động, v2 §11.2): máy chủ chặn FG-WF-005
-  // kèm hướng dẫn đổi lựa chọn vay; liên kết vẫn hiệu lực
-  const rm = await removeLinkApi(page, docId, String(disbursementLinkTo(linked, manual._id)._id), cta, 'Gỡ thử nghiệm R2-33 (gỡ tay)');
-  expect(rm.status, `gỡ liên kết theo lựa chọn vay phải bị chặn: ${rm.text.slice(0, 200)}`).toBe(422);
-  expect(rm.text, 'mã FG-WF-005 (không gỡ tay)').toContain('FG-WF-005');
-  expect(disbursementLinkTo(await getDocument(page, docId, cta), manual._id), 'liên kết còn hiệu lực sau khi gỡ bị chặn').toBeTruthy();
-
-  // giao diện: tab Liên kết → "Gỡ" → hộp thoại "Gỡ liên kết" hiện hướng dẫn đổi lựa chọn vay; liên kết vẫn hiệu lực
-  await page.goto(docPath('thu', docId));
-  await expectPageNotBroken(page, 'hồ sơ phiếu gắn có sẵn không vỡ (tab Liên kết)');
-  await page.getByRole('tab', { name: /Liên kết/ }).click();
-  await page.getByRole('button', { name: 'Gỡ', exact: true }).first().click();
-  const removeModal = page.locator('.ant-modal:visible').last();
-  await expect(removeModal).toContainText('Gỡ liên kết', { timeout: 10_000 });
-  await removeModal.locator('input, textarea').first().fill('Gỡ thử nghiệm R2-33 (giao diện)');
-  await removeModal.getByRole('button', { name: 'Gỡ liên kết', exact: true }).click();
-  await expect(removeModal, 'hộp thoại gỡ hiện hướng dẫn đổi lựa chọn vay (FG-WF-005)').toContainText('Đổi lựa chọn vay trên phiếu để gỡ liên kết', { timeout: 10_000 });
-  await removeModal.getByRole('button', { name: 'Hủy', exact: true }).click();
-  await expect(page.locator('.ant-modal:visible')).toHaveCount(0, { timeout: 10_000 });
-  expect(disbursementLinkTo(await getDocument(page, docId, cta), manual._id), 'sau khi thử gỡ trên giao diện: liên kết vẫn hiệu lực').toBeTruthy();
-
-  // đường khác (màn khoản vay, DELETE /bank-debts/:id/disbursements/:linkId): cùng quy tắc — không gỡ tay liên kết mà
-  // phiếu đang chọn "Gắn khoản vay đã có" (nếu gỡ được, lần lưu sau sẽ gán lại: lựa chọn vay và liên kết lệch nhau)
-  const loanSideRes = await page.request.fetch(`/api/v1/bank-debts/${manual._id}/disbursements/${String(disbursementLinkTo(linked, manual._id)._id)}`, {
-    method: 'DELETE',
-    headers: { 'x-company-scope': cta },
-    data: { reason: 'Gỡ thử nghiệm R2-33 (từ màn khoản vay)', request_id: randomUUID() },
-    failOnStatusCode: false,
-  });
-  const loanSideText = await loanSideRes.text();
-  expect.soft(loanSideRes.status(), `gỡ liên kết theo lựa chọn vay từ màn khoản vay phải bị chặn như từ phiếu (FG-WF-005): ${loanSideText.slice(0, 200)}`).toBe(422);
-  expect.soft(loanSideText, 'mã FG-WF-005 (màn khoản vay)').toContain('FG-WF-005');
-  // bị chặn đúng ⇒ liên kết còn hiệu lực; nếu máy chủ chấp nhận gỡ (HTTP 200) thì xác nhận liên kết đã được đánh dấu gỡ,
-  // và lần lưu bên dưới được kiểm tiếp (bản lỗi: lưu lại gán lại liên kết đã gỡ, lựa chọn vay và liên kết lệch nhau)
-  if (loanSideRes.status() !== 200) {
-    expect(disbursementLinkTo(await getDocument(page, docId, cta), manual._id), 'sau khi thử gỡ từ màn khoản vay bị chặn: liên kết vẫn hiệu lực').toBeTruthy();
-  } else {
-    expect.soft(disbursementLinkTo(await getDocument(page, docId, cta), manual._id), 'máy chủ đã nhận lệnh gỡ: liên kết không còn hiệu lực').toBeUndefined();
-  }
-
-  // giao diện màn khoản vay (đường khác, cùng quy tắc FG-WF-005): "Gỡ" trên dòng phiếu giải ngân ⇒ hộp thoại
-  // "Gỡ phiếu giải ngân" ⇒ "Gỡ liên kết" bị chặn: thông báo nêu đổi lựa chọn vay trên phiếu; liên kết vẫn hiệu lực
+  // (A) màn khoản vay (giao diện): "Gỡ" trên dòng phiếu giải ngân ⇒ "Gỡ liên kết" được phép theo quyền (thông báo "Đã gỡ liên kết"):
+  // liên kết theo lựa chọn "Gắn khoản vay đã có" không còn bị chặn FG-WF-005 như liên kết tự động
   const docCode = String((await getDocument(page, docId, cta)).code ?? '');
   await page.goto(`/ngan-hang/khoan-vay/${manual._id}`);
-  await expectPageNotBroken(page, 'chi tiết khoản vay tạo tay không vỡ (gỡ tay từ màn khoản vay)');
+  await expectPageNotBroken(page, 'chi tiết khoản vay tạo tay không vỡ (gỡ liên kết theo lựa chọn vay)');
   const loanRow = page.locator('.ant-table-row').filter({ hasText: docCode }).first();
-  const rowShown = await loanRow.waitFor({ state: 'visible', timeout: 20_000 }).then(() => true, () => false);
-  expect.soft(rowShown, 'màn khoản vay: dòng phiếu giải ngân còn hiện (liên kết còn hiệu lực)').toBeTruthy();
-  if (rowShown) {
-    await loanRow.getByRole('button', { name: 'Gỡ', exact: true }).click();
-    const loanModal = page.locator('.ant-modal:visible').last();
-    await expect(loanModal).toContainText('Gỡ phiếu giải ngân', { timeout: 10_000 });
-    await loanModal.locator('input, textarea').first().fill('Gỡ thử nghiệm R2-33 (màn khoản vay)');
-    await loanModal.getByRole('button', { name: 'Gỡ liên kết', exact: true }).click();
-    await expect
-      .soft(page.locator('.ant-message-notice').filter({ hasText: 'Đổi lựa chọn vay trên phiếu để gỡ liên kết' }).first(), 'màn khoản vay: gỡ bị chặn, thông báo nêu đổi lựa chọn vay trên phiếu (FG-WF-005)')
-      .toBeVisible({ timeout: 10_000 });
-    await loanModal.getByRole('button', { name: 'Hủy', exact: true }).click();
-    await expect(page.locator('.ant-modal:visible')).toHaveCount(0, { timeout: 10_000 });
-  }
-  expect(disbursementLinkTo(await getDocument(page, docId, cta), manual._id), 'sau khi gỡ từ màn khoản vay (giao diện) bị chặn: liên kết vẫn hiệu lực').toBeTruthy();
+  await expect(loanRow).toBeVisible({ timeout: 20_000 });
+  await loanRow.getByRole('button', { name: 'Gỡ', exact: true }).click();
+  const loanModal = page.locator('.ant-modal:visible').last();
+  await expect(loanModal).toContainText('Gỡ phiếu giải ngân', { timeout: 10_000 });
+  await loanModal.locator('input, textarea').first().fill('Gỡ thử nghiệm R2-33 (màn khoản vay)');
+  await loanModal.getByRole('button', { name: 'Gỡ liên kết', exact: true }).click();
+  await expect(page.locator('.ant-message-notice').filter({ hasText: 'Đã gỡ liên kết' }).first(), 'gỡ liên kết theo lựa chọn vay từ màn khoản vay: được phép').toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.ant-modal:visible')).toHaveCount(0, { timeout: 10_000 });
+  await eventually('liên kết đã được gỡ (từ màn khoản vay)', () => getDocument(page, docId, cta), (d) => !disbursementLinkTo(d, manual._id));
 
-  // lưu lại phiếu (đổi mục đích, vẫn chọn "Gắn khoản vay đã có"): lựa chọn giữ nguyên, không sinh liên kết trùng
+  // (B) lưu lại phiếu (đổi mục đích, vẫn chọn "Gắn khoản vay đã có") sau khi gỡ từ màn khoản vay: lần lưu gán lại đúng một liên kết theo lựa chọn vay
   await openReceiptEdit(page, docId, '50.000.000');
   await fieldOf(page, /^Nội dung \/ mục đích/).locator('textarea').fill(uniq('Sửa sau khi gỡ tay'));
   await saveEdit(page);
   await page.waitForTimeout(5_000);
   const d = await getDocument(page, docId, cta);
   expect.soft(d.options?.loan?.mode, 'lựa chọn vay vẫn là "Gắn khoản vay đã có"').toBe('existing');
-  expect(activeDisbursementsOf(d).filter((l: any) => String(l.counterpart?.id) === String(manual._id)), 'vẫn đúng một liên kết giải ngân tới khoản đã chọn').toHaveLength(1);
+  expect(activeDisbursementsOf(d).filter((l: any) => String(l.counterpart?.id) === String(manual._id)), 'lần lưu gán lại đúng một liên kết giải ngân tới khoản đã chọn').toHaveLength(1);
+
+  // (C) gỡ từ phiếu (API, như nút "Gỡ" trên tab Liên kết): liên kết theo lựa chọn "Gắn khoản vay đã có" gỡ được theo quyền
+  const rm = await removeLinkApi(page, docId, String(disbursementLinkTo(d, manual._id)._id), cta, 'Gỡ thử nghiệm R2-33 (từ phiếu)');
+  expect(rm.ok, `gỡ liên kết theo lựa chọn vay từ phiếu phải được phép: HTTP ${rm.status} ${rm.text.slice(0, 200)}`).toBeTruthy();
+  expect(disbursementLinkTo(await getDocument(page, docId, cta), manual._id), 'đã gỡ từ phiếu').toBeUndefined();
 });
 
 test('R2-38 gỡ tay liên kết giải ngân KHÔNG phải lựa chọn vay (phiếu "Để sau", gán từ tab Liên kết) vẫn được phép (không chặn quá mức): từ màn khoản vay (giao diện) và từ phiếu (API)', async ({ as }) => {
@@ -1169,7 +1128,7 @@ test('R2-38 gỡ tay liên kết giải ngân KHÔNG phải lựa chọn vay (ph
   expect(disbursementLinkTo(await getDocument(page, docId, cta), manual._id), 'đã gỡ từ phiếu').toBeUndefined();
 });
 
-test('R2-39 liên kết giải ngân do quy trình tự động tạo (R2, "Tạo khoản vay mới") không gỡ tay được ở màn khoản vay và ở phiếu: máy chủ chặn FG-WF-005, liên kết còn hiệu lực', async ({ as }) => {
+test('R2-39 liên kết giải ngân do quy trình tự động tạo (R2, "Tạo khoản vay mới") gỡ được từ màn khoản vay theo quyền (không còn chặn FG-WF-005): liên kết được đánh dấu gỡ, khoản vay vẫn chờ giải ngân', async ({ as }) => {
   test.setTimeout(180_000);
   const { page, cta } = await staffPage(as);
   const bank = await createPartner(page, cta, 'bank', uniq('NH R2 tự động không gỡ'));
@@ -1178,7 +1137,11 @@ test('R2-39 liên kết giải ngân do quy trình tự động tạo (R2, "Tạ
   const linked = await eventually('liên kết tự động tới khoản vay', () => getDocument(page, docId, cta), (d) => !!disbursementLinkTo(d, loan._id));
   const linkId = String(disbursementLinkTo(linked, loan._id)._id);
 
-  // (1) màn khoản vay (API): chặn FG-WF-005 (liên kết Tự động không gỡ tay)
+  // lượt R2 của lần tạo phiếu đã xong (tránh đua với việc gỡ: lượt đang chạy vẫn có thể gán lại liên kết)
+  await eventually('lượt R2 đã xong', () => runsOfDocument(page, docId, cta), (rs) => rs.some((r) => r.rule_code === 'R2' && r.status === 'done'));
+  await page.waitForTimeout(1_500);
+
+  // (1) màn khoản vay (API): liên kết Tự động gỡ được theo quyền loan:write + link:manage (không còn chặn FG-WF-005)
   const loanSide = await page.request.fetch(`/api/v1/bank-debts/${loan._id}/disbursements/${linkId}`, {
     method: 'DELETE',
     headers: { 'x-company-scope': cta },
@@ -1186,16 +1149,10 @@ test('R2-39 liên kết giải ngân do quy trình tự động tạo (R2, "Tạ
     failOnStatusCode: false,
   });
   const loanText = await loanSide.text();
-  expect(loanSide.status(), `gỡ liên kết tự động từ màn khoản vay phải bị chặn: ${loanText.slice(0, 200)}`).toBe(422);
-  expect(loanText, 'mã FG-WF-005 (màn khoản vay, liên kết tự động)').toContain('FG-WF-005');
+  expect(loanSide.ok(), `gỡ liên kết tự động từ màn khoản vay phải được phép theo quyền: HTTP ${loanSide.status()} ${loanText.slice(0, 200)}`).toBeTruthy();
 
-  // (2) phiếu (API): chặn FG-WF-005
-  const rm = await removeLinkApi(page, docId, linkId, cta, 'Gỡ thử nghiệm R2-39 (từ phiếu)');
-  expect(rm.status, `gỡ liên kết tự động từ phiếu phải bị chặn: ${rm.text.slice(0, 200)}`).toBe(422);
-  expect(rm.text, 'mã FG-WF-005 (phiếu, liên kết tự động)').toContain('FG-WF-005');
-
-  // liên kết vẫn hiệu lực; khoản vay vẫn chờ giải ngân (không mồ côi, không lệch)
-  expect(disbursementLinkTo(await getDocument(page, docId, cta), loan._id), 'liên kết tự động vẫn hiệu lực sau khi bị chặn').toBeTruthy();
+  // liên kết đã được gỡ; khoản vay không tự huỷ theo nên vẫn chờ giải ngân
+  expect(disbursementLinkTo(await getDocument(page, docId, cta), loan._id), 'liên kết tự động đã được gỡ').toBeUndefined();
   expect((await getLoan(page, loan._id, cta)).status, 'khoản vay vẫn chờ giải ngân').toBe('pending_disbursement');
 });
 

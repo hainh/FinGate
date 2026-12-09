@@ -52,7 +52,6 @@ import {
   wireMoney,
   type LoanStatus,
 } from './rules.ts';
-import { assertDisbursementNotChosenLoan, type StoredLoanChoice } from '../vouchers/rules.ts';
 import {
   assertInScope,
   assertPartner,
@@ -919,7 +918,10 @@ export async function assignRepayment(
   return { _id: link._id };
 }
 
-/** Gỡ liên kết giải ngân / trả nợ của đúng khoản vay này (đánh dấu removed, có lý do). */
+/**
+ * Gỡ liên kết giải ngân / trả nợ / chi bằng vốn vay của đúng khoản vay này (đánh dấu removed, có lý do).
+ * Chỉ kiểm đúng khoản và đúng quan hệ; quyền được kiểm ở route. Không chặn theo nguồn Tự động, trạng thái phiếu hay lựa chọn vay.
+ */
 export async function unassignLoanLink(
   actor: DebtActor,
   scope: ScopeLike,
@@ -934,25 +936,6 @@ export async function unassignLoanLink(
   const link = validIds([linkId]).length ? await Models.BusinessLink.findById(linkId).lean<Record<string, unknown> | null>() : null;
   if (!link || link.relation !== relation || link.to_type !== 'bank_debt' || String(link.to_id) !== loanId) {
     throw new ApiError({ code: 'FG-WF-001', status: 404, detail: 'Không tìm thấy liên kết' });
-  }
-  // v2 §11.2: liên kết do quy trình tự động tạo không gỡ tay (ngoại lệ `funded_by`, §11.5) — đổi lựa chọn vay trên phiếu
-  if (link.origin === 'automation' && relation !== 'funded_by') {
-    throw new ApiError({ code: 'FG-WF-005', detail: 'Liên kết do quy trình tự động tạo — không gỡ tay. Đổi lựa chọn vay trên phiếu để quy trình cập nhật.' });
-  }
-  // Phiếu đã thực thi (tiền đã về / đã trả): không gỡ giải ngân / trả nợ — tránh lệch dư nợ với sổ cái.
-  // `funded_by` (chi bằng vốn vay) được gỡ thủ công khi cần (v2 §11.5 ngoại lệ).
-  if (relation !== 'funded_by') {
-    const doc = (await loadDocs([String(link.from_id)])).get(String(link.from_id));
-    if (doc?.status === 'paid') {
-      throw new ApiError({ code: 'FG-WF-001', detail: 'Phiếu đã thực thi (tiền đã thu/chi) — không gỡ liên kết này; cần bút toán điều chỉnh' });
-    }
-  }
-  // v2 §11.4 (b): giải ngân tới khoản vay ĐANG CHỌN trên phiếu thu — cùng quy tắc với gỡ từ phiếu (routes/documents.ts).
-  if (relation === 'disbursement') {
-    const src = validIds([link.from_id]).length
-      ? await Models.Document.findById(String(link.from_id)).select({ options: 1 }).lean<{ options?: { loan?: StoredLoanChoice | null } | null } | null>()
-      : null;
-    assertDisbursementNotChosenLoan(link, src?.options?.loan);
   }
   await removeLink({
     link_id: linkId,
