@@ -1756,6 +1756,6 @@ Mục tiêu: giúp người dùng **sớm phát hiện phiếu trùng** khi lậ
 - `GET /partners/internal-accounts?company_id=` trả **TK Tập đoàn** (`is_group: true`, đang hoạt động) khi công ty được chọn là công ty Tập đoàn; công ty khác vẫn theo `internalSourceFilter` (TK của chính công ty, không phải TK nhóm).
 - `loadInternalSource`: TK Tập đoàn gắn với pháp nhân Tập đoàn (`companies.is_group`). `usable` = TK đang hoạt động; `is_group` đánh dấu TK Tập đoàn.
 - Tạo tay (`internalPartnerFieldsFor`) chấp nhận TK Tập đoàn; đối tác lưu `internal_company_id` = công ty Tập đoàn.
-- **Phiếu tự động R1 / R8 (`ensureInternalPartner`) vẫn KHÔNG tạo đối tác cho TK Tập đoàn** (`skipped: 'account-unusable'`) — tránh tự sinh phiếu tới quỹ Tập đoàn khi chưa có quyết định nghiệp vụ.
+- **Phiếu tự động R1 / R8 (`ensureInternalPartner`) cũng tạo đối tác cho TK Tập đoàn** (công ty quản lý đối tác = công ty nhận của phiếu, như mọi TK khác). Quy tắc chọn TK của phiếu (`assertAccountAllowedForCompany`) không đổi.
 
 **Chưa làm** (phạm vi tiếp theo): phiếu chi có đối tác là TK Tập đoàn vẫn bị chặn khi lưu ("Tài khoản nhận không thuộc công ty nhận") vì `resolveTransferTarget` (`vouchers/refs.ts`) và `assertTransferTargetAccountLive` (`workflow/index.ts`) chỉ nhận TK có `company_id` trùng công ty nhận.

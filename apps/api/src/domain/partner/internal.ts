@@ -19,8 +19,8 @@ const OBJECT_ID_RE = /^[0-9a-f]{24}$/i;
 
 /**
  * Nguồn của một đối tác nội bộ. `usable` = TK (ngân hàng hoặc tiền mặt) đang hoạt động.
- * `is_group` = TK của Tập đoàn (không gắn công ty): chọn được khi TẠO ĐỐI TÁC bằng form, nhưng phiếu tự động
- * (R1 / R8, `ensureInternalPartner`) vẫn không dùng — nên không tự tạo đối tác / phiếu tới quỹ Tập đoàn.
+ * `is_group` = TK của Tập đoàn (không gắn công ty): đối tác gắn với pháp nhân Tập đoàn; dùng được cả khi tạo tay
+ * lẫn khi phiếu tự động (R1 / R8) cần đối tác.
  */
 export interface InternalSource {
   company_id: string;
@@ -128,7 +128,7 @@ export function internalPartnerLookupFilter(ownerCompanyId: string, accountId: s
  * đối tác để gắn vào phiếu, không bắt kế toán tạo tay trước. Đối tác tạo ở đây đúng như tạo bằng form — tên / NH / STK
  * lấy từ tài khoản gốc (`loadInternalSource`), loại `internal`, mã `DT-…` cùng bộ đếm, có `history` + audit.
  *
- * Không ném lỗi nghiệp vụ: tài khoản không dùng được (TK nhóm, đã đóng, không đọc được) hoặc ghi thất bại ⇒
+ * Không ném lỗi nghiệp vụ: tài khoản không dùng được (đã đóng, không đọc được) hoặc ghi thất bại ⇒
  * trả `partner_id = null` để rule vẫn sinh được phiếu như trước, kèm `skipped` cho log.
  */
 export async function ensureInternalPartner(input: {
@@ -150,8 +150,7 @@ export async function ensureInternalPartner(input: {
   if (existing) return { partner_id: String(existing._id), created: false, skipped: null };
 
   const src = await loadInternalSource(accountId);
-  // phiếu tự động: TK Tập đoàn không được tự tạo đối tác (chỉ tạo tay qua form)
-  if (!src || !src.usable || src.is_group) return { partner_id: null, created: false, skipped: 'account-unusable' };
+  if (!src || !src.usable) return { partner_id: null, created: false, skipped: 'account-unusable' };
 
   try {
     const code = await nextPartnerCode();

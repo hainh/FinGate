@@ -182,8 +182,8 @@ describe('ensureInternalPartner — phiếu phát sinh phải có đối tác "C
     expect(db.created[0]).toMatchObject({ company_id: OWNER });
   });
 
-  it('tài khoản nhóm (quỹ Tập đoàn) ⇒ không tạo, trả partner_id null để rule vẫn sinh phiếu', async () => {
-    seedAccount({ is_group: true });
+  it('TK Tập đoàn nhưng hệ thống chưa có pháp nhân Tập đoàn ⇒ không tạo, trả partner_id null để rule vẫn sinh phiếu', async () => {
+    seedAccount({ is_group: true, company_id: null });
 
     const out = await ensureInternalPartner({ ownerCompanyId: OWNER, accountId: ACCT, actor: { user_id: 'u1' }, source: 'R1' });
 
@@ -191,16 +191,14 @@ describe('ensureInternalPartner — phiếu phát sinh phải có đối tác "C
     expect(db.created).toHaveLength(0);
   });
 
-  it('tài khoản Tập đoàn (không gắn công ty) ⇒ phiếu tự động không tạo đối tác, dù công ty gốc có trong DB', async () => {
-    seedAccount({ is_group: true, company_id: null });
+  it('phiếu tự động (R8) tạo đối tác cho TK Tập đoàn, gắn công ty Tập đoàn, tên lấy từ TK gốc', async () => {
+    seedAccount({ is_group: true, company_id: null, bank_name: 'Quỹ tiền mặt Tập đoàn', account_name: 'Quỹ tiền mặt Tập đoàn', kind: 'cash' });
     db.companies.set(GROUP, { _id: GROUP, name: 'Tập đoàn VIASG', is_group: true });
 
-    expect(await ensureInternalPartner({ ownerCompanyId: OWNER, accountId: ACCT, actor: { user_id: 'u1' }, source: 'R8' })).toEqual({
-      partner_id: null,
-      created: false,
-      skipped: 'account-unusable',
-    });
-    expect(db.created).toHaveLength(0);
+    const out = await ensureInternalPartner({ ownerCompanyId: OWNER, accountId: ACCT, actor: { user_id: 'u1' }, source: 'R8' });
+
+    expect(out).toEqual({ partner_id: 'partner1', created: true, skipped: null });
+    expect(db.created[0]).toMatchObject({ company_id: OWNER, type: 'internal', internal_company_id: GROUP, internal_account_id: ACCT, name: 'Tập đoàn VIASG · Quỹ tiền mặt Tập đoàn' });
   });
 
   it('tạo tay: chọn công ty Tập đoàn + TK Tập đoàn ⇒ đối tác gắn công ty Tập đoàn, tên lấy từ TK gốc', async () => {
