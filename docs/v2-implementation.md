@@ -1758,4 +1758,18 @@ Mục tiêu: giúp người dùng **sớm phát hiện phiếu trùng** khi lậ
 - Tạo tay (`internalPartnerFieldsFor`) chấp nhận TK Tập đoàn; đối tác lưu `internal_company_id` = công ty Tập đoàn.
 - **Phiếu tự động R1 / R8 (`ensureInternalPartner`) cũng tạo đối tác cho TK Tập đoàn** (công ty quản lý đối tác = công ty nhận của phiếu, như mọi TK khác). Quy tắc chọn TK của phiếu (`assertAccountAllowedForCompany`) không đổi.
 
-**Chưa làm** (phạm vi tiếp theo): phiếu chi có đối tác là TK Tập đoàn vẫn bị chặn khi lưu ("Tài khoản nhận không thuộc công ty nhận") vì `resolveTransferTarget` (`vouchers/refs.ts`) và `assertTransferTargetAccountLive` (`workflow/index.ts`) chỉ nhận TK có `company_id` trùng công ty nhận.
+**Phần còn lại đã làm ở §36** (phiếu chi có đối tác là TK Tập đoàn).
+
+## 36. Phiếu chi có đối tác "Công ty trong tập đoàn" = Tập đoàn bị chặn khi lưu / gửi duyệt
+
+**Lỗi**: tạo phiếu chi có đối tác "Công ty trong tập đoàn" là **Tập đoàn** (trỏ TK Tập đoàn) thì lưu và gửi đều bị chặn: "Dữ liệu không hợp lệ — Tài khoản nhận không thuộc công ty nhận hoặc đã đóng".
+
+**Nguyên nhân**: `resolveTransferTarget` (`vouchers/refs.ts`) và `assertTransferTargetAccountLive` (`workflow/index.ts`) chỉ nhận TK có `company_id` trùng công ty nhận. TK Tập đoàn không có `company_id` (`is_group = true`) nên luôn bị loại, dù thuộc đúng pháp nhân Tập đoàn.
+
+**Sửa** (`apps/api/src/domain/accounts.ts`): hàm `isAccountOfCompany(acct, companyId)`, cùng quy tắc với `assertAccountAllowedForCompany`:
+- TK công ty con ⇔ `company_id` trùng công ty nhận;
+- TK Tập đoàn (`company_id` rỗng, `is_group`) ⇔ công ty nhận là pháp nhân Tập đoàn (`companies.is_group`).
+
+Cả hai chỗ kiểm TK nhận đều dùng hàm này. Không đổi: TK nhận phải đang hoạt động; phiếu công ty con vẫn không chọn được TK Tập đoàn làm TK nguồn (§VIII). Phiếu thu R1 sinh bên Tập đoàn vào TK Tập đoàn đã đúng với `assertAccountAllowedForCompany`.
+
+**Kiểm thử**: `apps/api/src/domain/vouchers/refs.transfer-group.test.ts` (5 ca: TK Tập đoàn hợp lệ; TK công ty con không đổi; TK Tập đoàn đã đóng bị chặn; TK Tập đoàn gắn công ty con bị chặn; TK của công ty khác bị chặn). Ca TK Tập đoàn hợp lệ đã fail trên code cũ.

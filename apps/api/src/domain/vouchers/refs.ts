@@ -26,6 +26,7 @@ import {
   type LinkRecord,
   type LinkObjectType,
 } from '../links/index.ts';
+import { isAccountOfCompany } from '../accounts.ts';
 import { ensureManualLink } from '../automation/actions/link.ts';
 import { assertOffsetDirection, directionOf, isReadOnlyDebt } from '../debt/rules.ts';
 import { bankAccountLabelOf } from '../queries/index.ts';
@@ -529,9 +530,9 @@ export async function resolveTransferTarget(input: {
   }
   if (t.account_id) {
     const acct = OBJECT_ID_RE.test(t.account_id)
-      ? await Models.BankAccount.findById(t.account_id).select({ company_id: 1, status: 1 }).lean<{ company_id?: unknown; status?: string } | null>()
+      ? await Models.BankAccount.findById(t.account_id).select({ company_id: 1, is_group: 1, status: 1 }).lean<{ company_id?: unknown; is_group?: boolean; status?: string } | null>()
       : null;
-    if (!acct || acct.status !== 'active' || String(acct.company_id ?? '') !== t.company_id) {
+    if (!acct || acct.status !== 'active' || !(await isAccountOfCompany(acct, t.company_id))) {
       throw new ApiError({
         code: 'FG-VAL-001',
         detail: 'Tài khoản nhận không thuộc công ty nhận hoặc đã đóng',

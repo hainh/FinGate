@@ -46,7 +46,7 @@ import { AUTOMATION_SESSION_ID } from '../automation/actions/common.ts';
 import { bookedBalance } from '../ledger/index.ts';
 import { actualAmountProblem } from '../vouchers/lifecycle.ts';
 import { assertTransferTargetAccount, assertTransferTargetFits, assertTransferTargetSubmittable } from '../vouchers/rules.ts';
-import { assertAccountAllowedForCompany, assertGroupAccountForCompany } from '../accounts.ts';
+import { assertAccountAllowedForCompany, assertGroupAccountForCompany, isAccountOfCompany } from '../accounts.ts';
 import { emitVoucherEvent, type VoucherEventSubject } from '../events/index.ts';
 import { emitLoanSettledAfterPayment } from '../links/index.ts';
 import { assertAccountBorrowLive, effectiveBorrowAmount, storedAccountBorrowToPlan } from '../vouchers/account-borrow.ts';
@@ -374,9 +374,9 @@ async function assertTransferTargetAccountLive(doc: DomainDoc, sourceAccountId?:
   assertTransferTargetAccount(target);
   const accountId = String(target.account_id);
   const acct = /^[0-9a-f]{24}$/i.test(accountId)
-    ? await Models.BankAccount.findById(accountId).select({ company_id: 1, status: 1 }).lean<{ company_id?: unknown; status?: string } | null>()
+    ? await Models.BankAccount.findById(accountId).select({ company_id: 1, is_group: 1, status: 1 }).lean<{ company_id?: unknown; is_group?: boolean; status?: string } | null>()
     : null;
-  if (!acct || acct.status !== 'active' || String(acct.company_id ?? '') !== String(target.company_id)) {
+  if (!acct || acct.status !== 'active' || !(await isAccountOfCompany(acct, String(target.company_id)))) {
     throw new ApiError({
       code: 'FG-VAL-001',
       detail: 'Tài khoản nhận không thuộc công ty nhận hoặc đã đóng',

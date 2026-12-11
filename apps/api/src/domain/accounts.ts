@@ -248,6 +248,22 @@ async function groupCompanyId(): Promise<string | null> {
 }
 
 /**
+ * TK có thuộc công ty `companyId` không — cùng quy tắc với `assertAccountAllowedForCompany`:
+ * TK công ty con ⇔ `company_id` trùng; TK Tập đoàn (`company_id` null, `is_group`) ⇔ `companyId` là pháp nhân Tập đoàn.
+ * Dùng cho TK nhận của chuyển nội bộ — đối tác "Công ty trong tập đoàn" có thể trỏ TK Tập đoàn (công ty nhận = Tập đoàn).
+ */
+export async function isAccountOfCompany(
+  acct: { company_id?: unknown; is_group?: boolean } | null | undefined,
+  companyId: string,
+): Promise<boolean> {
+  if (!acct) return false;
+  const owner = acct.company_id ? String(acct.company_id) : null;
+  if (owner) return owner === companyId;
+  if (!acct.is_group) return false;
+  return (await groupCompanyId()) === companyId;
+}
+
+/**
  * Tài khoản nguồn/đích chỉ được chọn từ tài khoản của **công ty của phiếu**.
  * Tài khoản Tập đoàn (`company_id` null, `is_group`) — gồm Quỹ tiền mặt Tập đoàn —
  * CHỈ dùng cho phiếu thuộc pháp nhân Tập đoàn; phiếu của công ty con không được
