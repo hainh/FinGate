@@ -17,30 +17,49 @@ import { creationChanges, diffSnapshots, snapshotOf, type PartnerSnapshot } from
 
 const OBJECT_ID_RE = /^[0-9a-f]{24}$/i;
 
-/** Nguồn của một đối tác nội bộ. `usable` = TK (ngân hàng hoặc tiền mặt), không phải TK nhóm, đang hoạt động. */
+/**
+ * Nguồn của một đối tác nội bộ. `usable` = TK (ngân hàng hoặc tiền mặt) đang hoạt động.
+ * `is_group` = TK của Tập đoàn (không gắn công ty): chọn được khi TẠO ĐỐI TÁC bằng form, nhưng phiếu tự động
+ * (R1 / R8, `ensureInternalPartner`) vẫn không dùng — nên không tự tạo đối tác / phiếu tới quỹ Tập đoàn.
+ */
 export interface InternalSource {
   company_id: string;
   name: string;
   bank_name: string;
   account_number: string;
   usable: boolean;
+  is_group?: boolean;
 }
 
-/** Nạp công ty + TK gốc; null nếu một trong hai không còn tồn tại. */
+/** Nạp công ty + TK gốc; null nếu một trong hai không còn tồn tại. TK Tập đoàn ⇒ công ty gốc là pháp nhân Tập đoàn. */
 export async function loadInternalSource(accountId: string): Promise<InternalSource | null> {
   const acct = await Models.BankAccount.findById(accountId)
     .select({ company_id: 1, is_group: 1, kind: 1, status: 1, bank_name: 1, account_name: 1, account_number: 1 })
     .lean<{ company_id?: unknown; is_group?: boolean; kind?: string; status?: string; bank_name?: string; account_name?: string; account_number?: string } | null>();
-  if (!acct || !acct.company_id) return null;
-  const companyId = String(acct.company_id);
-  const company = await Models.Company.findById(companyId).select({ name: 1 }).lean<{ name?: string } | null>();
-  if (!company) return null;
+  if (!acct) return null;
+  let companyId: string | null = null;
+  let companyName: string | null = null;
+  if (acct.is_group) {
+    const group = await Models.Company.findOne({ is_group: true } as never)
+      .select({ _id: 1, name: 1 })
+      .lean<{ _id: unknown; name?: string } | null>();
+    if (group) {
+      companyId = String(group._id);
+      companyName = String(group.name ?? '');
+    }
+  } else if (acct.company_id) {
+    companyId = String(acct.company_id);
+    const company = await Models.Company.findById(companyId).select({ name: 1 }).lean<{ name?: string } | null>();
+    if (company) companyName = String(company.name ?? '');
+  }
+  if (!companyId || companyName === null) return null;
   return {
     company_id: companyId,
-    name: internalPartnerName(String(company.name ?? ''), String(acct.account_name ?? ''), String(acct.bank_name ?? '')),
+    name: internalPartnerName(companyName, String(acct.account_name ?? ''), String(acct.bank_name ?? '')),
     bank_name: String(acct.bank_name ?? ''),
     account_number: String(acct.account_number ?? ''),
-    usable: !acct.is_group && acct.status === 'active',
+    usable: acct.status === 'active',
+    is_group: acct.is_group === true,
   };
 }
 
@@ -68,8 +87,8 @@ export async function internalPartnerFieldsFor(input: {
   if (!src || src.company_id !== input.internalCompanyId || !src.usable) {
     throw new ApiError({
       code: 'FG-VAL-001',
-      detail: 'Tài khoản không thuộc công ty đã chọn, là tài khoản nhóm, hoặc đã đóng',
-      errors: { internal_account_id: 'Tài khoản không thuộc công ty đã chọn, là tài khoản nhóm, hoặc đã đóng' },
+      detail: 'Tài khoản không thuộc công ty đã chọn hoặc đã đóng',
+      errors: { internal_account_id: 'Tài khoản không thuộc công ty đã chọn hoặc đã đóng' },
     });
   }
   const existed = await Models.Partner.exists({
@@ -131,7 +150,8 @@ export async function ensureInternalPartner(input: {
   if (existing) return { partner_id: String(existing._id), created: false, skipped: null };
 
   const src = await loadInternalSource(accountId);
-  if (!src || !src.usable) return { partner_id: null, created: false, skipped: 'account-unusable' };
+  // phiếu tự động: TK Tập đoàn không được tự tạo đối tác (chỉ tạo tay qua form)
+  if (!src || !src.usable || src.is_group) return { partner_id: null, created: false, skipped: 'account-unusable' };
 
   try {
     const code = await nextPartnerCode();
@@ -249,7 +269,10 @@ export interface InternalSourceAccountView {
 }
 
 export async function internalSourceAccounts(companyId: string): Promise<InternalSourceAccountView[]> {
-  const rows = await Models.BankAccount.find(internalSourceFilter(companyId) as never)
+  // Công ty Tập đoàn: nguồn là TK của Tập đoàn (`is_group`, không gắn công ty); công ty khác: TK của chính công ty
+  const company = await Models.Company.findById(companyId).select({ is_group: 1 }).lean<{ is_group?: boolean } | null>();
+  const filter = company?.is_group ? { is_group: true, status: 'active' } : internalSourceFilter(companyId);
+  const rows = await Models.BankAccount.find(filter as never)
     .select({ bank_name: 1, account_name: 1, account_number: 1 })
     .sort({ bank_name: 1, account_name: 1 })
     .lean<{ _id: unknown; bank_name?: string; account_name?: string; account_number?: string }[]>();

@@ -639,7 +639,7 @@ Phạm vi: `v2/v2.md` §15 (M1–M6) và dữ liệu demo v2. Không đổi rout
 
 ### 14.4 Hợp đồng đã đối chiếu với backend `routes/partners.ts`
 - `GET /partners/options` → `{items: PartnerRef[]}` (`type`, `q`, `company_id`, `status`).
-- `GET /partners/internal-companies` → `{items: {_id, name, code, is_group}}` (mọi công ty đang hoạt động, không theo phân công; chỉ dùng khi tạo đối tác nội bộ). `GET /partners/internal-accounts?company_id=` → `{items: {_id, bank_name, account_name, account_number_masked}}` (TK ngân hàng hoặc tiền mặt đang hoạt động, không phải TK nhóm; không có số dư). Cả hai cần `partner:write`.
+- `GET /partners/internal-companies` → `{items: {_id, name, code, is_group}}` (mọi công ty đang hoạt động, không theo phân công; chỉ dùng khi tạo đối tác nội bộ). `GET /partners/internal-accounts?company_id=` → `{items: {_id, bank_name, account_name, account_number_masked}}` (TK ngân hàng hoặc tiền mặt đang hoạt động, không phải TK nhóm; khi công ty chọn là Tập đoàn thì trả TK Tập đoàn — xem §35; không có số dư). Cả hai cần `partner:write`.
 - `GET /partners` (`type`, `status`, `q`, `period_from`, `period_to`, `limit`, `offset`) → `{items, total, limit, offset, period}`.
 - `GET /partners/:id` → tóm tắt **tháng hiện tại** (server không nhận kỳ) + `history[]` (`changes`: `{field: {from, to}}`).
 - `POST /partners`, `PATCH /partners/:id` → `{partner, warnings}`; `POST /partners/:id/deactivate|reactivate` → `{partner, warnings}`; `DELETE /partners/:id` → `{ok}`.
@@ -1747,3 +1747,15 @@ Mục tiêu: giúp người dùng **sớm phát hiện phiếu trùng** khi lậ
 
 
 
+
+## 35. Đối tác "Công ty trong tập đoàn" chọn được TK của Tập đoàn (khi tạo tay)
+
+**Lỗi**: chọn công ty **Tập đoàn** (`is_group`) trong popup đối tác loại "Công ty trong tập đoàn" thì danh sách TK rỗng — TK Tập đoàn có `is_group: true` và `company_id` rỗng nên bị loại khỏi nguồn đối tác nội bộ.
+
+**Sửa** (`apps/api/src/domain/partner/internal.ts`):
+- `GET /partners/internal-accounts?company_id=` trả **TK Tập đoàn** (`is_group: true`, đang hoạt động) khi công ty được chọn là công ty Tập đoàn; công ty khác vẫn theo `internalSourceFilter` (TK của chính công ty, không phải TK nhóm).
+- `loadInternalSource`: TK Tập đoàn gắn với pháp nhân Tập đoàn (`companies.is_group`). `usable` = TK đang hoạt động; `is_group` đánh dấu TK Tập đoàn.
+- Tạo tay (`internalPartnerFieldsFor`) chấp nhận TK Tập đoàn; đối tác lưu `internal_company_id` = công ty Tập đoàn.
+- **Phiếu tự động R1 / R8 (`ensureInternalPartner`) vẫn KHÔNG tạo đối tác cho TK Tập đoàn** (`skipped: 'account-unusable'`) — tránh tự sinh phiếu tới quỹ Tập đoàn khi chưa có quyết định nghiệp vụ.
+
+**Chưa làm** (phạm vi tiếp theo): phiếu chi có đối tác là TK Tập đoàn vẫn bị chặn khi lưu ("Tài khoản nhận không thuộc công ty nhận") vì `resolveTransferTarget` (`vouchers/refs.ts`) và `assertTransferTargetAccountLive` (`workflow/index.ts`) chỉ nhận TK có `company_id` trùng công ty nhận.

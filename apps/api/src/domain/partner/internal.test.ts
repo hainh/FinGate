@@ -28,6 +28,12 @@ vi.mock('../../db/models.ts', () => ({
         return row;
       },
       find: () => ({ toArray: async () => db.partners }),
+      async exists(filter: Record<string, unknown>) {
+        const hit = db.partners.find(
+          (p) => String(p.company_id) === String(filter.company_id) && p.type === filter.type && String(p.internal_account_id) === String(filter.internal_account_id),
+        );
+        return hit ? { _id: hit._id } : null;
+      },
     },
     BankAccount: {
       findById(id: string) {
@@ -40,6 +46,10 @@ vi.mock('../../db/models.ts', () => ({
         const c = db.companies.get(id) ?? null;
         return { select: () => ({ lean: async () => c }) };
       },
+      findOne(filter: Record<string, unknown>) {
+        const c = [...db.companies.entries()].find(([, v]) => v.is_group === filter.is_group)?.[1] ?? null;
+        return { select: () => ({ lean: async () => c }) };
+      },
     },
     AuditLog: { create: async () => undefined },
   },
@@ -47,7 +57,7 @@ vi.mock('../../db/models.ts', () => ({
 
 vi.mock('../numbering/index.ts', () => ({ nextPartnerCode: async () => 'DT-2026-00001' }));
 
-import { ensureInternalPartner, internalPartnerLookupFilter, internalSourceFilter, internalSyncSnapshot, type InternalSource } from './internal.ts';
+import { ensureInternalPartner, internalPartnerFieldsFor, internalPartnerLookupFilter, internalSourceFilter, internalSyncSnapshot, type InternalSource } from './internal.ts';
 import { snapshotOf } from './rules.ts';
 
 const before = snapshotOf({ type: 'internal', name: 'Cty A · TK cũ', bank_name: 'VCB', account_number: '111', status: 'active' });
@@ -81,6 +91,7 @@ describe('danh sách TK chọn làm nguồn — khớp tiêu chí khi tạo đ�
 const OWNER = 'a'.repeat(24); // công ty quản lý đối tác = công ty của phiếu
 const SRC_COMPANY = 'b'.repeat(24); // công ty gốc của tài khoản vừa chuyển tiền đi
 const ACCT = 'c'.repeat(24);
+const GROUP = 'e'.repeat(24); // công ty Tập đoàn (is_group)
 
 function seedAccount(over: Record<string, unknown> = {}): void {
   db.accounts.set(ACCT, {
@@ -178,6 +189,34 @@ describe('ensureInternalPartner — phiếu phát sinh phải có đối tác "C
 
     expect(out).toEqual({ partner_id: null, created: false, skipped: 'account-unusable' });
     expect(db.created).toHaveLength(0);
+  });
+
+  it('tài khoản Tập đoàn (không gắn công ty) ⇒ phiếu tự động không tạo đối tác, dù công ty gốc có trong DB', async () => {
+    seedAccount({ is_group: true, company_id: null });
+    db.companies.set(GROUP, { _id: GROUP, name: 'Tập đoàn VIASG', is_group: true });
+
+    expect(await ensureInternalPartner({ ownerCompanyId: OWNER, accountId: ACCT, actor: { user_id: 'u1' }, source: 'R8' })).toEqual({
+      partner_id: null,
+      created: false,
+      skipped: 'account-unusable',
+    });
+    expect(db.created).toHaveLength(0);
+  });
+
+  it('tạo tay: chọn công ty Tập đoàn + TK Tập đoàn ⇒ đối tác gắn công ty Tập đoàn, tên lấy từ TK gốc', async () => {
+    seedAccount({ is_group: true, company_id: null, bank_name: 'Quỹ tiền mặt Tập đoàn', account_name: 'Quỹ tiền mặt Tập đoàn', kind: 'cash' });
+    db.companies.set(GROUP, { _id: GROUP, name: 'Tập đoàn VIASG', is_group: true });
+
+    const fields = await internalPartnerFieldsFor({ ownerCompanyId: OWNER, internalCompanyId: GROUP, internalAccountId: ACCT });
+
+    expect(fields).toMatchObject({ internal_company_id: GROUP, internal_account_id: ACCT, name: 'Tập đoàn VIASG · Quỹ tiền mặt Tập đoàn' });
+  });
+
+  it('tạo tay: chọn công ty không khớp với công ty của TK ⇒ từ chối', async () => {
+    seedAccount({ is_group: true, company_id: null });
+    db.companies.set(GROUP, { _id: GROUP, name: 'Tập đoàn VIASG', is_group: true });
+
+    await expect(internalPartnerFieldsFor({ ownerCompanyId: OWNER, internalCompanyId: SRC_COMPANY, internalAccountId: ACCT })).rejects.toThrow();
   });
 
   it('tài khoản đã đóng ⇒ không tạo đối tác', async () => {
